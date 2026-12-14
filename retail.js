@@ -1,0 +1,183 @@
+'use strict';
+const stores=[
+ {name:'The Green Door',price:0,rep:0,limit:48,bonus:1.22,color:'#9be652',line:'Our neighbourhood regulars buy in small batches.'},
+ {name:'Sunset Wellness',price:1900,rep:8,limit:160,bonus:1.4,color:'#ffa544',line:'The lounge takes larger orders.'},
+ {name:'Cloud Nine',price:8500,rep:25,limit:480,bonus:1.65,color:'#b0b7ff',line:'Our flagship rewards large deliveries.'}
+];
+function retailStart(){
+ return {license:false,rep:0,revenue:0,clerk:false,auto:true,licensed:[false,false,false,false],farms:[{},{},{},{}],branches:[null,null,null],shipments:[],history:[]}
+}
+const sumStock=inv=>Object.values(inv).reduce((s,v)=>s+v.n,0);
+function legalCount(){return state.legal.farms.reduce((s,inv)=>s+sumStock(inv),0)}
+function putRetail(inv,seed,n,q){
+ const old=inv[seed]??{n:0,q:0};inv[seed]={n:old.n+n,q:(old.q*old.n+n*q)/(old.n+n)}
+}
+function takeRetail(inv,id,n){
+ const item=inv[id];if(!item||item.n<n||!Number.isInteger(n)||n<=0)return;
+ const q=item.q;item.n-=n;if(item.n===0)delete inv[id];return q
+}
+function openStore(i){
+ const l=state.legal,s=stores[i];
+ if(!l.license||state.district<i-1||l.branches[i]||l.rep<s.rep||!purchase(s.price))return;
+ l.branches[i]={stock:{},sales:0,orders:0};branch=i
+}
+let source=0,branch=0,product=0,shipmentSize=1,shippingNote='';
+function inbound(i){return state.legal.shipments.reduce((n,b)=>n+(b.dest===i?b.n:0),0)}
+function space(i){return (stores[i].limit+(state.floorData[i+1]?.kit[9]?200:0)+(state.floorData[i+1]?.kit[10]?800:0))-sumStock(state.legal.branches[i].stock)-inbound(i)-Floor.inStore(i+1)}
+function maxSend(){
+ if(!state.legal.branches[branch])return 0;
+ return Math.min(state.legal.farms[source]?.[product]?.n??0,space(branch))
+}
+function sendStock(){
+ const l=state.legal,n=Math.trunc(shipmentSize);
+ if(!l.license||n>maxSend()||n<=0)return;
+ const q=takeRetail(l.farms[source],product,n);
+ if(!q)return;
+ l.shipments.push({from:source,dest:branch,seed:product,n,q,start:state.seconds,due:state.seconds+10});
+ shippingNote=n+' × '+strains[product].name+' on the way to '+stores[branch].name;
+ sound('grow');shipmentSize=1
+}
+function unitRetail(i,id,q){
+ // Each shop has a fixed specialty, displayed before the player commits stock.
+ const specialty=id%stores.length===i?1.5:1;
+ return strains[id].value*stores[i].bonus*specialty*q*prestigeBonus()*(1+.05*mastery(id)+.04*state.league.levels[1])
+}
+function shopOffer(i,id,bulk){
+ const s=state.legal.branches[i],item=s?.stock[id];
+ const size=[8,16,32][Math.min(2,i)],n=bulk?size:1;
+ if(!item||!n||item.n<n)return null;
+ const amount=Math.round(n*unitRetail(i,id,item.q)*(bulk?1.35:1));
+ return {n,amount}
+}
+function retailSale(i,id,bulk=false,auto=false){
+ const l=state.legal,s=l.branches[i],sale=shopOffer(i,id,bulk);if(!sale)return;
+ const {n,amount}=sale;
+ if(!takeRetail(s.stock,id,n))return;
+ s.orders++;s.sales+=amount;l.revenue+=amount;l.rep+=bulk?3:1;state.sold+=n;state.co.xp+=bulk?18:8;Records.sale(amount,true);add(amount);
+ if(!auto){cashPending+=amount;sound('money');shippingNote=stores[i].name+' sold '+n+' • +'+fmt(amount)}
+}
+function tickRetail(prev){
+ const l=state.legal;if(!l.license)return;
+ for(const b of l.shipments)if(b.due<=state.seconds){
+ putRetail(l.branches[b.dest].stock,b.seed,b.n,b.q);
+ l.history.unshift(b);l.history.length=Math.min(l.history.length,6);
+ shippingNote=b.n+' × '+strains[b.seed].name+' delivered to '+stores[b.dest].name
+ }
+ if(l.shipments.length)l.shipments=l.shipments.filter(b=>b.due>state.seconds);
+ // Managers now keep the physical display stocked instead of selling hidden inventory.
+ if(l.clerk&&l.auto)l.branches.forEach((s,i)=>{
+ const f=state.floorData[i+1];if(!s||!f||!f.open)return;
+ if(!f.kit[1])f.kit[1]=true;
+ if(f.runner==null&&sumStock(s.stock))f.runner=Number(Object.keys(s.stock)[0])
+ })
+}
+function delivery(farm,dest){
+ if(!Empire.legal())return;
+ const l=state.legal;
+ source=sumStock(l.farms[farm])?farm:l.farms.findIndex(inv=>sumStock(inv));
+ if(source<0)source=Empire.licensed(farm)?farm:Empire.homeRoom(true);
+ branch=dest;shipmentSize=1;shippingNote='';product=Number(Object.keys(l.farms[source])[0]??0);
+ openPanel('delivery')
+}
+function deliveryPanel(){
+ const l=state.legal;
+ let html=shippingNote?'<div class="notice">'+shippingNote+'</div>':'';
+ const farmInv=l.farms[source];
+ if(!farmInv[product])product=Number(Object.keys(farmInv)[0]??0);
+ const prices=stores.map((s,i)=>Math.round(unitRetail(i,product,farmInv[product]?.q??1)));
+ const routeButtons=l.branches.map((b,i)=>{
+ if(!b)return '';
+ const quoted=!!farmInv[product];
+ const price=quoted?'<span class="quote">'+fmt(prices[i])+' each'+(product%stores.length===i?' ★':'')+'</span>':'';
+ return '<button class="route '+(i===branch?'chosen':'')+'" data-cmd="dest-'+i+'">'+price+'<b style="color:'+stores[i].color+'">'+stores[i].name+'</b><small>'+sumStock(b.stock)+' stored • '+inbound(i)+' incoming • '+space(i)+' free</small></button>'
+ }).join('');
+
+ const inv=l.farms[source],ids=Object.keys(inv);
+ if(!inv[product])product=Number(ids[0]??0);
+ html+=title('From farm')+'<select id="shipFrom" aria-label="Source farm">'+sites.map((s,i)=>state.lots[i]&&(Empire.licensed(i)||sumStock(l.farms[i]))?'<option value="'+i+'" '+(i===source?'selected':'')+'>'+Empire.siteName(i)+' • '+sumStock(l.farms[i])+' packed</option>':'').join('')+'</select>';
+ if(ids.length)html+='<select id="shipSeed" aria-label="Packed strain">'+ids.map(k=>'<option value="'+k+'" '+(+k===product?'selected':'')+'>'+strains[k].name+' × '+inv[k].n+'</option>').join('')+'</select>';
+ else if(!l.shipments.length)html+='<p>No packed buds here yet. Harvest a licensed crop and pack it at the farm.</p>';
+ else html+='<p>Your delivery is on the way. Put the pouches on the shelf when they arrive.</p>';
+ html+=title('To dispensary • 10s delivery')+routeButtons+(ids.length?'<small>★ Includes the store’s 50% specialty bonus. Prices reflect this batch’s quality.</small>':'');
+ const max=maxSend();shipmentSize=Math.min(max,Math.max(1,shipmentSize));
+ if(max)html+=title('Pouches')+'<input type="range" aria-label="Shipment quantity" id="quantity" min="1" max="'+max+'" value="'+shipmentSize+'"><div class="spread">'+btn('One','size-one')+btn('Half','size-half')+btn('Max','size-max')+'</div>'+btn('Send '+shipmentSize+' to '+stores[branch].name,'dispatch',false,'wide');
+ else if(ids.length)html+='<p>This branch is full. Sell its stock or select another.</p>';
+ for(const b of l.shipments){
+ const pct=100-10*Math.ceil(b.due-state.seconds);
+ html+=row(Empire.siteName(b.from)+' → '+stores[b.dest].name,b.n+' × '+strains[b.seed].name,clockLabel(b.due-state.seconds))+'<div class="meter"><i style="width:'+pct+'%"></i></div>'
+ }
+ return html+btn(Floor.active?'Back to shelf':'Visit '+stores[branch].name,Floor.active?'go-flstock':'flvisit-'+(branch+1),false,'wide')
+}
+function retailPanel(){
+ const l=state.legal;
+ let html=spread('My stores',fmt(state.cash));
+ if(shippingNote)html+='<p class="green">'+shippingNote+'</p>';
+ for(const [i,b] of l.branches.entries()){
+ if(!b)continue;
+ const f=state.floorData[i+1],qty=f?.stock.length||0,ready=f?.guests.filter(g=>g.phase==='ready').length||0;
+ html+='<button class="route '+(i===branch?'chosen':'')+'" data-cmd="dest-'+i+'"><b>'+stores[i].name+' • '+(f?.open?'Open':'Closed')+'</b><small>'+(ready?ready+' waiting • ':'')+qty+' on shelf • '+sumStock(b.stock)+' stored • '+inbound(i)+' incoming</small></button>'
+ }
+  const s=l.branches[branch],v=stores[branch];
+ html+='<div class="tabs">'+btn('Visit '+v.name,'flvisit-'+(branch+1))+btn('Send stock','supplyto-'+branch)+'</div>';
+ html+=title(v.name)+'<p>'+v.line+' '+fmt(s.sales)+' earned. Wholesale orders take '+[8,16,32][Math.min(2,branch)]+' buds for a 35% bonus.</p>';
+ for(const k of Object.keys(s.stock)){
+ const single=shopOffer(branch,k,false),bulk=shopOffer(branch,k,true);
+ html+=row(strains[k].name+' × '+s.stock[k].n,'Retail on the 3D floor',btn(bulk?'Bulk '+fmt(bulk.amount):'Bulk','bulk-'+k,!bulk))
+ }
+ html+=title('Expand • '+l.rep+' retail reputation');
+ stores.forEach((d,i)=>{if(!l.branches[i])html+=row(d.name,d.limit+' spaces • '+d.rep+' rep',btn(state.district<i-1?districts[i-1][0]:fmt(d.price),'branch-'+i,state.district<i-1||state.cash<d.price||l.rep<d.rep))});
+ html+=row('Retail manager','Level 15 • auto checkout and restocking at open stores. You choose which shop to supply.',btn(l.clerk?l.auto?'On':'Off':'Hire $75k','clerk',!l.clerk&&(state.cash<75000||playerLevel()<15)))
+ return html
+}
+function legalAction(what,id,n){
+ const l=state.legal;
+ switch(what){
+ case 'supplyto':delivery(state.site,n);break;
+ case 'from':delivery(n,state.legal.last);break;
+ case 'dest':branch=n;shipmentSize=1;break;
+ case 'branch':openStore(n);break;
+ case 'size':shipmentSize=id==='one'?1:id==='half'?Math.ceil(maxSend()/2):maxSend();break;
+ case 'dispatch':sendStock();break;
+ case 'retail':case 'bulk':retailSale(branch,n,what==='bulk');break;
+ case 'clerk':if(l.clerk)l.auto=!l.auto;else if(playerLevel()>=15&&purchase(75000))l.clerk=true;break
+ }
+}
+
+
+// A unit belongs to one location until checkout. Count flower separately from merchandise.
+function stashLedger(){
+ const l=state.legal,loose=state.loose.reduce((sum,b)=>sum+b.n,0);
+ const trimmed=state.loose.reduce((sum,b)=>sum+(b.legal?b.n:0),0),farms=legalCount();
+ const transit=l.shipments.reduce((s,b)=>s+b.n,0);
+ let shelf=0,held=0,back=0;
+ for(let i=0;i<l.branches.length;i++){
+ const branch=l.branches[i];if(!branch)continue;
+ back+=sumStock(branch.stock);
+ const f=state.floorData[i+1];if(!f)continue;
+ shelf+=f.stock.filter(p=>p.id<1000).length;
+ held+=f.guests.filter(g=>g.pack?.id<1000).length;
+ if(f.trip?.pack.id<1000)transit++
+ }
+ const licensed=trimmed+farms+transit+back+shelf+held;
+ const door=stock(),store=Floor.inStore(0),packed=door+farms;
+ const street=loose-trimmed+door+store;
+ const roomLoose=Empire.licensed()?trimmed:loose-trimmed,roomPacked=Empire.licensed()?farms:door;
+ return {loose,packed,roomLoose,roomPacked,door,store,trimmed,farms,transit,shelf,held,back,licensed,street,total:street+licensed}
+}
+function stashPage(){
+ const v=stashLedger();
+ let h=spread('Farm storage',used()+' / '+capacity());
+ for(const law of [false,true]){
+ if(law?!Empire.legal():!Empire.street())continue;
+ const n=law?v.trimmed:v.loose-v.trimmed;
+ h+=row(law?'Legal':'Underground',n+' loose buds • '+(law?v.farms:v.door)+' baggies',law===Empire.licensed()?btn('Pack','pack',!n):btn('Visit','lot-'+Empire.homeRoom(law)))
+ }
+ if(state.co.products.length)h+=row('Collector tins',state.co.products.length+' tins • 4 spaces each',4*state.co.products.length);
+ if(Empire.legal()){
+ h+=title('Dispensaries');
+ if(v.farms)h+=btn('Send stock • '+v.farms+' packed','from-'+state.site,false,'wide');
+ for(const [label,key] of [['In transit','transit'],['Store back rooms','back'],['On display','shelf'],['Held by shoppers','held']])h+=row(label,'',v[key]);
+ h+=btn('Manage dispensaries','go-legal',false,'wide')
+ }
+ return h+'<p>The leaf counter shows loose buds only. Each baggie holds one bud. Deliveries and store stock use no farm space.</p>'
+}

@@ -1,0 +1,50 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const b=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--disable-speech-api']});
+ try{
+ const p=await b.newPage({viewport:{width:1280,height:800}});p.setDefaultTimeout(13000);
+ const errors=[];p.on('pageerror',e=>{if(!errors.length){console.error(e.stack);errors.push(e)}});
+ await p.context().setOffline(true);
+ await p.goto(require('url').pathToFileURL(__dirname+'/Kush County.html').href);
+ await p.waitForSelector('#loading',{state:'hidden'});
+ const click=s=>p.locator(s).first().click(),cmd=id=>click('[data-cmd="'+id+'"]');
+ const shot=async name=>{await p.waitForTimeout(410);await p.screenshot({path:name+'.jpg',quality:92})};
+ await require('./legacy-save.cjs')(p);await click('#skip');await shot('studio');
+ assert.equal(await p.evaluate(()=>state.legal.license&&!Empire.street()),true);
+ await p.evaluate(()=>putRetail(state.legal.branches[0].stock,0,2,1));
+ await click('#visitShop');await click('#restock');await cmd('flfill-0');await click('#door');
+ await p.evaluate(()=>advance(3.5));await shot('foundry');
+ await p.evaluate(()=>advance(10));await shot('checkout');
+ assert.equal(await p.evaluate(()=>state.floorData[1].sales),0);
+ await p.evaluate(()=>{state.floorData[1].open=false;save()});await p.reload();await p.waitForSelector('#loading',{state:'hidden'});await click('#visitShop');
+ await click('#serve0');await p.evaluate(()=>advance(9));
+ assert.equal(await p.evaluate(()=>state.floorData[1].sales),1);
+ await click('#floorHint');await p.evaluate(()=>advance(14));
+ assert.equal(await p.evaluate(()=>state.floorData[1].sales),2);
+ assert.equal(await p.evaluate(()=>Floor.inStore(1)),0);
+ await p.evaluate(()=>state.cash=150);
+ await click('[data-open="fldesign"]');await cmd('flbuy-0');assert.equal(await p.evaluate(()=>state.cash),150);await click('#fitCancel');await cmd('flbuy-0');await click('#fitCommit');
+ assert.equal(await p.evaluate(()=>state.cash),90);
+ console.log('Manual checkout, split receipts, reload and $60 shelf passed');
+ await p.evaluate(()=>{state.cash=5000000;state.legal.clerk=true;putRetail(state.legal.branches[0].stock,finch,32,1)});
+ for(const i of [1,2,3,5,8,9,11,12,13,14]){await click('[data-open="fldesign"]');await cmd('flbuy-'+i);await click('#fitCommit')}
+ await click('#restock');await cmd('flrun-546');await cmd('flfill-546');await click('#rush');
+ await p.evaluate(()=>advance(8));await shot('vinyl');
+ await p.setViewportSize({width:390,height:844});await shot('shop-mobile');
+ await p.evaluate(()=>advance(55));await click('[data-open="flbook"]');await shot('receipts');
+ const result=await p.evaluate(()=>{const f=state.floorData[1];return [f.report,f.sales,Floor.inStore(1)+(state.legal.branches[0].stock[finch]?.n||0)+f.sales-2,state.owned[finch+5]]});
+ console.log(result);assert.equal(result[2],32);assert.ok(result[0].sales>=10);assert.ok(result[3]);
+ await click('#close');await click('#floorBack');
+ await p.setViewportSize({width:1280,height:800});await p.evaluate(()=>{state.co.xp=500;Rig.change("fit");state.owned[finch+1]=true;for(let i=0;i<6;i++)slots()[i]=slot(finch+i,1);selected=0;save()});
+ await shot('signatures');
+ await click('[data-open="sell"]');await p.evaluate(()=>state.legal.rep=100);await cmd('branch-1');
+ await p.evaluate(()=>putRetail(state.legal.branches[1].stock,0,160,1));
+ await cmd('flvisit-2');await click('#restock');await cmd('flfill-0');
+ assert.equal(await p.evaluate(()=>space(1)),0);
+ await click('#door');await p.evaluate(()=>advance(7));await click('#floorBack');await p.evaluate(()=>advance(32));
+ assert.ok(await p.evaluate(()=>space(1)>=2&&space(1)===state.legal.branches[1].orders));
+ console.log('Rush, runner, store capacity, background sales and dispensary accounting passed');
+ assert.deepEqual(errors,[]);
+ }finally{await b.close()}
+})();

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Kush County — Cartel Tycoon</title>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<symbol viewBox="0 0 64 64" id="leaf">
+ <path d="M31 59l1-12-15 7 2-4-9 1 4-5-11-2 9-5 12 1-13-7 2-2-7-6 3-1-6-12 13 7-1-3 8 9 4 7-2-14 2 1 1-9 2 1 3-10 4 12 2-2-1 11 3-2-4 14 10-14 2 2 12-11-5 14 3-1-9 9 3 1-14 7 11-2 11 5-11 3 3 4-10-1 2 4-11-7 1 13Z" fill="#84d32f" stroke="#141722" stroke-width="3" stroke-linejoin="round"/>
+ <path d="M32 43L11 21l17 22-15 1 18 2 2-33 2 30 17-21-15 21 15 1-18 2Z" fill="#247036"/>
+</symbol>
+<symbol viewBox="0 0 64 64" id="cash">
+ <g stroke="#14141c" stroke-width="3" stroke-linejoin="round">
+ <path fill="#3b9648" d="M2 24l42-16 18 19-1 15-42 17L2 39Z"/>
+ <path fill="#a1ed6e" d="M3 24L45 7l17 19-43 18Z"/>
+ <path fill="none" d="M3 31l16 18 42-17M4 36l15 18 42-17M19 44v15"/>
+ <path fill="#30834e" stroke-width="2" d="M11 26l2-3 29-11 5 2 8 10-2 2-30 12-5-1Z"/>
+ <path fill="#ffe275" d="M18 18l11-4 18 18v15l-11 5V37Z"/>
+ </g></symbol>
+<symbol id="sun" viewBox="0 0 64 64">
+ <path fill="#ffcc18" stroke="#16151c" stroke-width="3" d="M32 1l6 12L51 7l-1 14 13 3-10 10 8 11-14 1-3 14-12-8-11 8-3-14-14-1 8-11L2 24l13-3L14 7l13 6Z"/>
+ <circle cx="32" cy="32" r="15" fill="#ffe545" stroke="#c56119" stroke-width="3"/>
+</symbol>
+<symbol id="bag" viewBox="0 0 64 64">
+ <path fill="#efa231" stroke="#16131d" stroke-width="4" d="M25 20L17 6l12 2 5-5 13 4-8 14Q71 58 43 59L20 60Q-4 52 25 20Z"/>
+ <path fill="#ffd558" d="M27 21Q-5 55 29 55T37 21Z"/><path stroke="#272031" stroke-width="5" d="M21 19l22-2"/>
+ <path fill="none" stroke="#4a2b1d" stroke-width="4" d="M40 31q-12-6-14 1t9 7q8 2 3 7t-15-1M33 24l-2 28"/>
+</symbol>
+<symbol id="store" viewBox="0 0 64 64">
+ <g stroke="#1b1821" stroke-width="3.5" stroke-linejoin="round">
+ <path fill="#ffe9ac" d="M8 21h48v35H8z"/><path fill="#369c9d" d="M15 33h13v22H15zM35 33h14v13H35z"/>
+ <path fill="#ff7738" d="M10 8h44l7 14q0 12-12 6-5 4-11 0-6 4-12 0-5 4-11 0-12 5-12-6Z"/>
+ <path fill="#fff8de" stroke-width="2" d="M19 8l-4 14v6q6 4 11 0l2-20ZM36 8l2 20q6 4 11 0v-6L45 8Z"/>
+ <path d="M4 57h56" stroke="#ffc12a" stroke-width="4"/></g>
+</symbol>
+<symbol id="crown" viewBox="0 0 64 64">
+ <g stroke="#171421" stroke-width="3.5" stroke-linejoin="round"><path fill="#ffb51a" d="M5 17l16 10L32 8l11 19 16-10-8 33H13Z"/>
+ <path fill="#ffe043" d="M12 44h40l-1 10H13Z"/>
+ <path fill="#ff6246" d="M26 33l6-8 6 8-6 8Z"/>
+ <g fill="#ffea62"><circle cx="6" cy="16" r="4"/><circle cx="32" cy="8" r="4"/><circle cx="58" cy="16" r="4"/></g></g>
+</symbol>
+<symbol id="drop" viewBox="0 0 64 64"><path fill="currentColor" d="M32 2Q-8 55 32 60Q72 55 32 2Z"/><path fill="none" stroke="#ffdc29" stroke-width="5" d="M23 37q-4 10 6 13"/></symbol>
+<symbol id="house" viewBox="0 0 64 64"><path fill="#4ebdb5" stroke="#17141e" stroke-width="4" d="M9 29l23-22 23 22v27H9Z"/><path fill="#ffcc34" stroke="#17141e" stroke-width="4" d="M2 27L32 2l30 25-5 6-25-20L7 33Z"/><path fill="#fff1c9" stroke="#17141e" stroke-width="4" d="M24 56V34h16v22Z"/></symbol>
+<symbol id="cut" viewBox="0 0 64 64">
+ <g fill="none" stroke="currentColor" stroke-width="6"><circle cx="14" cy="46" r="9"/><circle cx="39" cy="51" r="9"/><path d="M19 39L50 9M35 43L22 7"/></g>
+ <path fill="currentColor" d="M19 5q-1 17 10 29l5-4ZM56 3Q31 19 28 30l6 3Z"/>
+</symbol>
+<symbol id="speaker" viewBox="0 0 64 64"><path fill="currentColor" d="M5 23h12L33 9v46L17 41H5Z"/><path fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" d="M42 22q9 10 0 20M50 14q17 18 0 36"/></symbol>
+<symbol id="mute" viewBox="0 0 64 64"><path fill="currentColor" d="M5 23h12L33 9v46L17 41H5Z"/><path stroke="currentColor" stroke-width="6" d="M40 22l18 20m0-20L40 42"/></symbol>
+<symbol id="gear" viewBox="0 0 64 64"><g fill="currentColor"><path fill-rule="evenodd" d="M26 3h12l2 8 5 2 8-4 7 10-6 6 1 6 8 4-4 12-9-1-5 4-1 9-12 2-4-8-6-2-8 4-8-9 5-7-1-6-8-4 3-12 9 1 5-5 1-8ZM32 20a12 12 0 1 0 .1 0Z"/></g></symbol>
+<symbol id="arrow" viewBox="0 0 32 32"><path fill="currentColor" d="M7 3h9l12 13-12 13H7l11-13Z"/></symbol>
+<symbol id="target" viewBox="0 0 40 40"><path fill="#ffda21" d="M20 0l20 20-20 20L0 20Z"/><path fill="#17151c" d="M17 9h7l-2 14h-5ZM17 25h5v5h-5Z"/></symbol>
+</defs>
+</svg>
+<main id="game">
+<canvas id="yard" aria-label="3D grow room. Click a plus to plant, drag to rearrange."></canvas>
+<div class="shade"></div>
+<div id="brand"><div class="logo"><svg><use href="#leaf"/></svg><span>Kush <b>County</b></span></div>
+<button id="rank" class="brush" data-open="cartel"><strong id="level"></strong><span id="title"></span><div class="meter"><i id="xp"></i></div></button></div>
+<div id="stats">
+<button class="stat" data-open="shop" title="Cash • Shop"><svg><use href="#cash"/></svg><span id="money"></span></button>
+<button class="stat" data-open="stash" title="Loose buds • View baggies and storage"><svg><use href="#leaf"/></svg><span id="buds"></span><small id="capacity"></small></button>
+</div>
+<div id="options"><button id="buildFarm" class="buildOpen" title="Build mode">Build</button><button class="stat day" data-open="reports" title="Business statistics"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 12h5v10H2zM10 7h5v15h-5zM18 2h5v20h-5z"/></svg><span id="day"></span></button>
+<button class="circle" id="audio" aria-label="Mute sound"></button><button class="circle" data-open="settings" aria-label="Settings"><svg><use href="#gear"/></svg></button></div>
+<button id="location" class="brush" data-open="places"><svg><use href="#house"/></svg><span id="property"></span><strong id="filled"></strong> ▾</button>
+<button id="league" class="brush" data-open="league">★ League<span id="jobBadge"></span><small id="runningBoosts"></small></button>
+<button id="hq" class="brush" data-open="hq">Business <small id="incident"></small></button>
+<button id="visitShop" hidden aria-live="polite" class="brush">Storefront</button>
+<div id="shopHUD"><button class="serveNow" id="serve0" hidden></button><button class="serveNow" id="serve1" hidden></button>
+ <div class="storeHead"><button id="buildShop" class="buildOpen">Build</button><button id="floorBack" class="price">‹ Grow room</button><div><strong id="floorName"></strong><span id="floorCount"></span></div><div><strong id="floorMoney"></strong><span id="floorIncome"></span></div></div>
+ <div id="fitPreview" hidden><strong id="fitTitle"></strong><span id="fitDetail"></span><div><button id="fitCancel" class="price">Cancel</button> <button id="fitCommit" class="price"></button></div></div>
+ <div class="storeFoot"><button id="floorHint"></button><div>
+ <button id="restock">Stock</button><button id="door">Open sign</button><button id="rush">Rush 60s</button>
+ <button data-open="workshop">Workshop</button><button data-open="fldesign">Fittings</button><button data-open="flbook">Journal</button>
+ </div></div>
+</div>
+<button id="visitor" hidden></button>
+<button id="marker"><span class="brush" id="strain"></span><b id="status"></b><i></i></button>
+<div id="popups" aria-live="polite"></div>
+<div id="bottom">
+<button id="quest" class="brush" data-open="goals"><span><svg><use href="#target"/></svg><strong id="questName"></strong></span><span id="objective"></span></button>
+<div id="controls">
+<div id="supplies">
+ <button data-supply="shop"><svg><use href="#drop"/></svg><span>Water<b id="waterLeft"></b></span></button>
+ <button data-supply="shop"><svg viewBox="0 0 40 40"><ellipse cx="14" cy="23" rx="9" ry="14" transform="rotate(35 14 23)" fill="#be812a"/><ellipse cx="24" cy="17" rx="9" ry="14" transform="rotate(35 24 17)" fill="#b8eb46"/><path d="M19 22L27 10" stroke="#faffb1" stroke-width="4"/></svg><span>Seeds<b id="seedsLeft"></b></span></button>
+ <button data-supply="stash"><svg viewBox="0 0 40 40"><path fill="#92dcd6" d="M5 2h30l-2 35H7z"/><path fill="#215045" d="M9 12h22v21H9z"/><path fill="#a8eb39" d="M12 27l3-7 7-5 6 9-4 6h-9z"/><path stroke="#ffdd32" stroke-width="4" d="M4 7h32"/></svg><span>Baggies<b id="bagsLeft"></b></span></button>
+ <button data-supply="league"><svg viewBox="0 0 40 40"><path fill="#ffae16" d="M2 26l5-13 13-9 10 6 7 17-9 9H10z"/><path fill="#ffed64" d="M4 24l7-12 9-6 5 9-5 9-9 5zm20 2 6-10 5 10-7 6z"/><path fill="#fffbc1" d="M8 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><span>Golden Nugs<b id="nugsLeft"></b></span></button>
+</div>
+<button id="prev" class="circle" aria-label="Previous planter"><svg><use href="#arrow"/></svg></button>
+<button id="action" class="comic"><svg id="actionIcon"><use href="#cut"/></svg><span id="verb"></span><kbd>E</kbd></button>
+<button id="next" class="circle" aria-label="Next planter"><svg><use href="#arrow"/></svg></button>
+</div>
+<nav>
+<button data-open="work"><svg><use href="#leaf"/></svg>Grow<b id="loose"></b></button>
+<button data-open="shop"><svg><use href="#store"/></svg>Shop</button>
+<button data-open="sell"><svg><use href="#bag"/></svg><span id="tradeName">Sell</span></button>
+<button data-open="cartel"><svg><use href="#crown"/></svg>Empire</button>
+</nav>
+</div>
+<div id="deskInfo" hidden><span id="deskMoney"></span><span id="deskStock"></span><button class="price" id="breakdown">Details</button><button class="price" id="deskSend" hidden>Send stock</button><button class="price" id="deskPack">Pack</button><button id="deskExit" class="price">Back</button></div>
+<aside id="guide" hidden><div id="mentor"></div><div class="words"><h3>Roxy <small id="guideStep">• Your partner</small><button hidden id="replay"></button></h3><div id="line"></div><div id="speechButtons"><button id="skip">Skip tour</button><button id="continue" class="price"></button></div></div></aside>
+
+</main>
+<section id="builder" hidden aria-label="Build mode">
+ <div id="buildHead"><div><strong>Build mode</strong><small id="buildTitle"></small></div><span id="buildBudget"></span>
+ <button data-build="cancel">Cancel</button><button data-build="save" id="applyBuild">Save</button></div>
+ <div id="buildCamera"><button data-build="in" aria-label="Zoom in">+</button><button data-build="fit">Fit</button><button data-build="out" aria-label="Zoom out">−</button></div>
+ <div id="buildDock">
+  <div id="buildSelection"><div><strong id="buildName"></strong><small id="buildHint" role="status"></small></div><div id="buildTools"></div></div>
+  <div id="buildTabs"></div><div id="buildList"></div>
+ </div>
+</section>
+<div id="overlay" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
+<header><h1 id="heading"></h1><button class="circle" id="close" aria-label="Close">×</button></header>
+<div id="content"></div>
+</section></div>
+<div id="station" hidden>
+<section id="bench"><header><h1 id="jobTitle"></h1><button id="leave" class="circle" aria-label="Close">×</button></header>
+<p id="instruction"></p><div id="spin" hidden><button id="spinLeft" class="circle" aria-label="Turn plant left">↶</button><button id="spinRight" class="circle" aria-label="Turn plant right">↷</button></div>
+<div class="meter"><i id="jobMeter"></i></div><div id="jobCount"></div>
+</section></div>
+<div id="loading"><span>Kush <b>County</b></span><small>Opening the grow room…</small></div>
+<script src="assets/three.min.js"></script>
+<script src="yard.js"></script>
+<script src="people.js"></script>
+<script src="league.js"></script>
+<script src="tasks.js"></script>
+<script src="retail.js"></script>
+<script src="enterprise.js"></script>
+<script src="rig.js"></script>
+<script src="workshop.js"></script>
+<script src="floor.js"></script>
+<script src="shop-art.js"></script>
+<script src="empire.js"></script>
+<script src="records.js"></script>
+<script src="booster.js"></script>
+<script src="showcase.js"></script>
+<script src="cards.js"></script>
+<script src="layout.js"></script>
+<script src="furniture.js"></script>
+<script src="game.js"></script>
+</body></html>
