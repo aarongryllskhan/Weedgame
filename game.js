@@ -386,7 +386,7 @@ function guide(){
  ['Hey, I’m Roxy. We’ve got one pot, a starter lamp and an empty wallet. Let’s earn our second plot.','Let’s grow'],
  ['Tap any floor spot to place your free pot. This first seed is on me. Future pots cost $60.','Pick for me'],
  ['Tap the plant to water it. Each plant uses one water.','Water'],
- ['Gold means ready! Swipe to trim. Right-drag to turn, or hold one finger and swipe with a second.','Trim'],
+ ['Gold means ready! Tap or swipe to trim. Right-drag to turn, or hold one finger and swipe with a second.','Trim'],
  ['Tap Pack. Pull the green handle once per bud. Upgrade the press in Shop → Gear to seal more at once.','Pack'],
  ['Ziggy wants one pouch. Sell him one and keep the rest for later.','Answer'],
  ['First sale! You have '+pouchCount(stock())+' left. Tap a $60 socket for another pot. The legal grow room and dispensary unlock at level 5 for $5,000.','Got it']
@@ -437,6 +437,8 @@ function update(){
  if(!ledger.roomLoose){put('verb','Equip');$('actionIcon').firstChild.setAttribute('href','#gear')}
  }
  if(p.seed!==null&&!p.water&&Rig.rack(selected))put('verb','Tank');
+ if(s.tour===4){put('strain','Pack harvest');put('status',pouchCount(ledger.roomLoose))}
+ if(s.tour===5){put('strain','First sale');put('status','Answer the door')}
  const v=s.queue[0],button=$('visitor');button.hidden=v===undefined||s.tour<5;
  if(!button.hidden&&button.dataset.key!==s.queue.join()){
  button.dataset.key=s.queue.join();
@@ -537,7 +539,7 @@ function helpPanel(){
  let h=title('Roxy’s quick guide');
  h+=row('1 • Choose a pot','Tap an empty pot to plant for free. Tasks → Plant All costs 1 Golden Nug per use. Earn one through the weekly League challenge.',btn('Supplies','go-shop'));
  h+=row('2 • Grow','Tap a dry plant to water. Your starter ripens immediately. Later crops take time. Buy seeds and water in Shop.',btn('Tasks','work'));
- h+=row('3 • Trim and pack','Swipe to cut. Right-drag or hold one finger and swipe with another to rotate. Pull once per load. Upgrade the press in Shop → Gear.',btn('Stash','go-stash'));
+ h+=row('3 • Trim and pack','Tap or swipe to cut. Right-drag or hold one finger and swipe with another to rotate. Pull once per load. Upgrade the press in Shop → Gear.',btn('Stash','go-stash'));
  if(!law)h+=row('Open The Green Door',Empire.requirement()+' • Visit the legal grow room from Tasks.',btn('Empire','go-cartel'));
  if(law)h+=row('4 • Supply your store','Stash → Send stock. Pick the destination and quantity. In the store, use Stock → Fill, open the shop and tap a shopper at the till.',btn('Stores','go-legal'));
  if(street)h+=row('Door sales','Tap a visitor to see their request. Sell one pouch or the requested quantity.',btn('Sell','go-sell'));
@@ -736,7 +738,7 @@ function bind(){
  if(state.tour===7&&moving<0&&hit<0&&Yard.onDesk(e.clientX,e.clientY)){deskMode(true);return}
  if(hit<0){moving=-1;Yard.reset();return}
  if(moving>=0){relocate(moving,hit);return}
- const same=selected===hit;selected=hit;
+ selected=hit;
  action(true)
  };
  yard.onpointercancel=e=>{touches.delete(e.pointerId);drag=null;moving=-1};

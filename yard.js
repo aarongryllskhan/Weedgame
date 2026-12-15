@@ -999,9 +999,10 @@ function displayPiles(){
  cash.count=Math.min(9*[5,9,12,15][level],Math.ceil(13*Math.log2(1+state.cash/400)));
  buds.count=Math.min(16*[4,6,8,10][level],loose<=32?loose:32+Math.floor(22*Math.log2(loose/32)));
  windows.count=flowers.count=bags.count=Math.min(9*(level+1),packed<=18?packed:18+Math.floor(5*Math.log2(packed/18)));
- const stockBySeed=Empire.licensed()?Object.values(state.legal.farms).flatMap(inv=>Object.entries(inv).map(([id,s])=>[+id,s.n])):state.stock.map((n,i)=>[i,n]);
  const seen=new Map();
- for(const [id,n] of stockBySeed)if(n)seen.set(id,(seen.get(id)||0)+n);
+ if(Empire.licensed()){
+ for(const inv of state.legal.farms)for(const id in inv)if(inv[id].n)seen.set(+id,(seen.get(+id)||0)+inv[id].n)
+ }else state.stock.forEach((n,i)=>{if(n)seen.set(i,n)});
  const signature=[...seen].join('|')+'-'+bags.count;
  if(signature!==vault.signature){
  vault.signature=signature;
@@ -1054,7 +1055,7 @@ function vaultView(dt){
 function onDesk(x,y){
  if(!vault||deposit)return false;
  ray.setFromCamera(new T.Vector2(x/viewW*2-1,1-y/viewH*2),camera);
- return ray.intersectObject(vault.root,true).length>0
+ return ray.intersectObjects(vault.root.children.filter(o=>o.visible),true).length>0
 }
 function viewDesk(on){inspect=on;clearFlight()}
 

@@ -37,7 +37,7 @@ const assert=require('node:assert/strict');
  await cmd('rig-uv1');assert.equal(await p.evaluate(()=>Rig.load(Rig.get())),2);
  await cmd('rig-box');await cmd('rig-uv2');await tap('#close');
  assert.deepEqual(await p.evaluate(()=>{
- const r=Rig.get(),plant=slots()[6];state.supply.water=40;state.supply.seeds[0]=12;
+ const r=Rig.get(),plant=slots()[6];state.supply.water=40;state.supply.seeds[0]=12;state.co.nextEvent=state.seconds+2000;
  const t=[];
  for(let i=0;i<6;i++){
  place(plant,0,0);water(plant);
@@ -46,7 +46,7 @@ const assert=require('node:assert/strict');
  advance(cycleTime(plant)*.4);Rig.change('uv3')
  }
  advance(cycleTime(plant)+1);t.push(harvestSize(plant));
- const b=trim(plant);pack(b);
+ if(plant.progress!==1)throw Error('Unexpected growth '+plant.progress);const b=trim(plant);pack(b);
  }
  t.push(mastery(0),state.league.mastery[0],Rig.load(r));save();return t
  }),[180,4,5,5,5,5,5,5,6,5]);
@@ -90,6 +90,17 @@ const assert=require('node:assert/strict');
  assert.deepEqual(await p.evaluate(()=>[space(0),state.floorData[1].layout.items[0].z,state.site]),[1228,6,32]);
  await p.evaluate(()=>{state.cash=1e6;command('lot-3');state.stock[0]=2000;state.stock[1]=1000;state.cash=3e7;state.loose.push({seed:0,n:400,farm:3});state.legal.licensed[3]=false});
  await p.waitForTimeout(400);await p.evaluate(()=>deskMode(true));await shot('safe');
+ // A retired shop returns its inventory once, preserves purchases and stays locked.
+ await p.evaluate(()=>{
+ state=fresh();prepare();state.tour=7;const old=state.floorData[0];delete old.retired;
+ old.stock=[{id:0,q:1}];old.trip={pack:{id:1,q:1}};old.guests=[{pack:{id:0,q:1}}];old.kit[0]=true;
+ state.league.mastery[0]=1500;delete state.league.legacyPrice;save()
+ });
+ for(let pass=0;pass<2;pass++){
+ await p.reload();await ready();
+ assert.deepEqual(await p.evaluate(()=>[state.stock[0],state.stock[1],state.floorData[1].kit[0],state.legal.license,mastery(0),priceRanks(0)]),[2,1,true,false,5,6]);
+ await p.keyboard.press('6');assert.equal(await p.evaluate(()=>Floor.active),false);await tap('#close')
+ }
  assert.deepEqual(errors,[]);console.log('Customer alerts, preferences, seed milestones, quick watering, away recap, independent rooms and 6 shop sections passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

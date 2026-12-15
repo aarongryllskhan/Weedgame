@@ -102,9 +102,24 @@ const assert=require('node:assert/strict');
  for(const n of [0,1,2])await cmd('job-'+n);
  await p.evaluate(()=>claimJob(2));
  assert.equal(await p.evaluate(()=>state.league.goldenNugs),0);
- await p.evaluate(()=>{state.league.fullDays=5;drawPanel()});await cmd('job-3');
+ await cmd('job-3');
+ assert.equal(await p.evaluate(()=>state.league.goldenNugs),0);
+ await p.evaluate(()=>{
+ for(let d=1;d<=4;d++){
+ state.league.start--;calendar();
+ state.league.contracts.forEach((j,i)=>{j.start-=j.n;claimJob(i);claimJob(i)});
+ if(state.league.goldenNugs!==+(d===4))throw Error('premium weekly limit')
+ }
+ });
  assert.equal(await p.evaluate(()=>state.league.goldenNugs),1);
- await p.evaluate(()=>{claimJob(3);if(state.league.goldenNugs!==1)throw Error('double payout');state.league.goldenNugs++;save()});await tap('#close');await p.reload();await ready();
+ await p.evaluate(()=>{claimJob(3);if(state.league.goldenNugs!==1)throw Error('double payout');
+ state.league.start-=3;
+ for(let d=0;d<5;d++){
+ if(d)state.league.start--;
+ calendar();state.league.contracts.forEach((j,i)=>{j.start-=j.n;claimJob(i)})
+ }
+ if(state.league.goldenNugs!==1)throw Error('missing weekly requirement');
+ state.league.weekly.start-=state.league.weekly.n;claimJob(3);save()});await tap('#close');await p.reload();await ready();
  assert.equal(await p.evaluate(()=>state.league.goldenNugs),2);
  await tap('[data-open="work"]');await cmd('fill');await shot('phone-plant-all');
  await tap('#close');
@@ -131,6 +146,11 @@ const assert=require('node:assert/strict');
  await p.waitForTimeout(300);
  const end=await p.evaluate(()=>Yard.targets());
  assert.ok(end.every(a=>!a[2])&&end.some(([x],i)=>Math.abs(start[i][0]-x)>5));
+ for(const [x,y] of end){
+ await p.touchscreen.tap(x,y);
+ if(await p.evaluate(()=>Yard.targets().some(pt=>pt[2])))break
+ }
+ assert.ok(await p.evaluate(()=>Yard.targets().some(pt=>pt[2])));
  await tap('#leave');
  console.log('Golden Nugs, claim limits, cancelled and paid Plant All, and free single planting passed');
  assert.deepEqual(errors,[]);

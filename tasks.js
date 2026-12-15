@@ -87,7 +87,10 @@ for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lost
  x=startX=e.clientX;y=startY=e.clientY;down=true;gesture=e.button===2?'turn':''
  }else if(type==='pointermove')pointer(e);
  else if(pointerId===e.pointerId){
- if(type==='pointerup')pointer(e);
+ if(type==='pointerup'){
+ pointer(e);
+ if(mode==='trim'&&down&&!gesture&&!finish)Yard.snip(x,y,x,y,time)
+ }
  down=false
  }
  },true)
@@ -112,7 +115,7 @@ function open(kind,p,num,cb){
  else points=Yard.beginJob(kind,selected,n);
  const [title,msg]={
  water:['Water the plant','Hold on the plant or the soil at its base to pour.'],
- trim:['Trim the buds','Swipe buds to cut. Right-drag to turn, or hold one finger and swipe with another.'],
+ trim:['Trim the buds','Tap or swipe buds to cut. Right-drag to turn, or hold one finger and swipe with another.'],
  bag:['Packing press']
  }[mode];
  put('jobTitle',title);if(msg)put('instruction',msg);$('station').hidden=false;
