@@ -144,6 +144,10 @@ body:has(#overlay:not([hidden])) #popups{top:auto;bottom:1.4rem}
 #speechButtons{margin-top:.47rem;gap:1.1rem;justify-content:flex-end}
 #skip{font-size:1.05rem;color:#c5b9cc}
 #continue{font-size:1.27rem;padding:.32rem .85rem}
+#continue,#marker,#action{touch-action:none;-webkit-touch-callout:none}
+#status{white-space:nowrap}
+#continue:disabled{background:#86e4ff;color:var(--ink)}
+#game #action:has(#actionIcon use[href="#drop"]) #verb{font-size:1.65rem;white-space:nowrap}
 .guided #bottom,body:has(#guide:not([hidden])) #bottom{display:none}
 .guided #location,.guided [data-open],.intro #yard{pointer-events:none}
 .meeting{gap:.72rem;background:#17141d;border-radius:.5rem;margin:.8rem 0;padding:.75rem 1rem .65rem .1rem;min-height:8rem}
@@ -851,7 +855,6 @@ body.building #yard:active{cursor:grabbing}
  <button data-supply="shop"><svg><use href="#drop"/></svg><span>Water<b id="waterLeft"></b></span></button>
  <button data-supply="shop"><svg viewBox="0 0 40 40"><ellipse cx="14" cy="23" rx="9" ry="14" transform="rotate(35 14 23)" fill="#be812a"/><ellipse cx="24" cy="17" rx="9" ry="14" transform="rotate(35 24 17)" fill="#b8eb46"/><path d="M19 22L27 10" stroke="#faffb1" stroke-width="4"/></svg><span>Seeds<b id="seedsLeft"></b></span></button>
  <button data-supply="stash"><svg viewBox="0 0 40 40"><path fill="#92dcd6" d="M5 2h30l-2 35H7z"/><path fill="#215045" d="M9 12h22v21H9z"/><path fill="#a8eb39" d="M12 27l3-7 7-5 6 9-4 6h-9z"/><path stroke="#ffdd32" stroke-width="4" d="M4 7h32"/></svg><span>Baggies<b id="bagsLeft"></b></span></button>
- <button data-supply="rig"><svg viewBox="0 0 40 40"><path fill="#d79cff" stroke="#9157ed" stroke-width="2" d="M23 2 6 24h12l-3 14 19-23H22z"/></svg><span>Power<b id="powerUsed"></b></span></button>
  <button data-supply="league"><svg viewBox="0 0 40 40"><path fill="#ffae16" d="M2 26l5-13 13-9 10 6 7 17-9 9H10z"/><path fill="#ffed64" d="M4 24l7-12 9-6 5 9-5 9-9 5zm20 2 6-10 5 10-7 6z"/><path fill="#fffbc1" d="M8 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><span>Golden Nugs<b id="nugsLeft"></b></span></button>
 </div>
 <button id="prev" class="circle" aria-label="Previous planter"><svg><use href="#arrow"/></svg></button>
@@ -1436,6 +1439,55 @@ const upperWall=texture(768,768,(c,w,h)=>{
 });
 upperWall.wrapS=upperWall.wrapT=T.RepeatWrapping;upperWall.repeat.set(20,8);
 const brickMaterial=new T.MeshLambertMaterial({map:upperWall});
+// One fixed instrument per room shell. Redraw its face only when the live circuit changes.
+function makeMeter(root,width,depth){
+ const mount=group(root,0,2.62,-depth/2+1.05),body=group(mount);
+ mount.scale.setScalar(width/18);
+ body.rotation.x=-.42;
+ for(const side of [-1,1]){
+ bar(mount,0x282338,[side*1.62,.49,0],[side*1.62,1.6,-.57],.065,true);
+ box(body,0xf7a435,side*2.22,0,0,.18,1.26,.35);
+ for(const y of [-.5,.5])cyl(body,0x34283c,side*2.22,y,.2,.058,.06,8,1,PI/2)
+ }
+ box(body,0x181420,0,0,0,4.39,1.63,.38);
+ box(body,0x718294,0,0,.2,4.23,1.47,.044);
+ batch(mount,false);
+ const map=texture(840,280,()=>{}),face=decal(body,map,0,0,.23,4.14,1.38);
+ face.material.transparent=false;face.material.depthWrite=true;
+ return {mount,face,map,width}
+}
+function refreshMeter(m,side){
+ const r=Rig.get(),draw=Rig.load(r),limit=Rig.power(r),tint=Rig.profile(r).tint;
+ m.mount.position.x=side*m.width*.278;
+ m.mount.position.y=side?4.12+Math.max(0,m.width-24)*.16:2.62;
+ m.mount.rotation.y=-side*.08;
+ m.mount.scale.setScalar(side?m.width/19.5:1);
+ if(draw===m.draw&&limit===m.limit&&tint===m.tint)return;
+ Object.assign(m,{draw,limit,tint});
+ const c=m.map.image.getContext('2d'),full=draw>=limit;
+ c.fillStyle='#141327';c.fillRect(0,0,840,280);
+ c.fillStyle=full?'#ff9b35':'#ffe139';
+ c.beginPath();c.moveTo(108,24);c.lineTo(195,24);c.lineTo(128,110);c.lineTo(184,110);
+ c.lineTo(51,251);c.lineTo(89,153);c.lineTo(30,153);c.fill();
+ c.font='95px Bangers';c.fillText('POWER',200,129,190);
+ c.fillStyle='#fff9da';c.font='185px Bangers';c.textAlign='center';c.fillText(draw+' / '+limit,615,166,380);
+ const lit=full?12:draw?Math.max(1,Math.min(11,Math.round(draw/limit*12))):0;
+ for(let j=0;j<12;j++){
+ c.fillStyle=j>=lit?'#40384f':full?'#ff9b35':'#'+tint.toString(16).padStart(6,'0');
+ c.fillRect(209+j*50,204,42,39)
+ }
+ m.map.needsUpdate=true
+}
+function onMeter(x,y){
+ const meter=rooms[shellId]?.userData.meter;
+ if(!meter||deposit||inspect||Build.active)return false;
+ ray.setFromCamera(new T.Vector2(x/viewW*2-1,1-y/viewH*2),camera);
+ return ray.intersectObject(meter.face,false).length>0
+}
+function meterCenter(){
+ const meter=rooms[shellId].userData.meter;
+ return {...project(meter.face,0,0,0),draw:meter.draw,limit:meter.limit}
+}
 function interior(id,cols,rows,studio=false){
  const root=group(scene),g=group(root),W=cols*3+6,D=rows*2.85+5,H=8+rows*.4;
  const back=group(g,0,0,-D/2),accent=[0x19abaa,0xe65533,0xffad14,0x3fefdb][id];
@@ -1561,10 +1613,7 @@ const pipes=group(g,-W/2+1.43,0,-1.89);
  const points=[];for(let j=0;j<=20;j++)points.push([x*j/20,4.32-1.06*j/20-.62*Math.sin(j*PI/20),.42+1.58*j/20]);path(lamp,points,black);batch(lamp,false)
 
  }
- const sign=group(back,0,2.56,.42);sign.rotation.z=.036;
- box(sign,black,0,0,0,4.32,1.59,.18);
- for(const j of [-1,1])box(sign,accent,0,.735*j,.111,4.14,.072,.14);
- decal(sign,label(studio?'GREEN DOOR':['BASEMENT','GARAGE','WAREHOUSE','MEGA LAB'][id],['#6ffde4','#ff8963','#ffda31','#acfeff'][id],null,166,760),0,0,.133,4.16,1.42);
+ root.userData.meter=makeMeter(root,W,D);
  
  const fan=group(back,-W*.383,2.43,.77);
  cyl(fan,black,0,0,0,.78,.23,16,1,PI/2);
@@ -2008,7 +2057,8 @@ function pour(index){
  for(let i=0;i<12;i++){const drop=group(root);rock(drop,0x42e5ff,0,0,0,.047,.104,.046,false);batch(drop,false);drops.push(drop)}
  cans.push(a={root,can,drops})
  }
- Object.assign(a,{index,site:state.site,start:state.seconds});a.root.visible=true
+ Object.assign(a,{index,site:state.site,start:state.seconds});a.root.visible=true;
+ return ()=>{a.start=-Infinity;a.root.visible=false}
 }
 function staffView(){
  for(const a of cans){
@@ -2078,7 +2128,11 @@ function makeHarvestPass(){
 }
 function render(state,selected,t,dt,still,site){
  location(state.site%4,site);displayPiles();sun.color.set(state.co.theme?decor[state.co.theme][2]:0xffefd2);
- const id=state.site%4,slots=state.lots[state.site],d=[14.25,20.5,30,44][id]*zoom*(camera.aspect<.86?1.24:1);
+ const id=state.site%4,slots=state.lots[state.site];
+ // Leave room for the wall instrument on narrow phones and the location button on desktop.
+ const centerCase=id===0&&state.displays?.['farm'+state.site]?.hung&&state.displays['farm'+state.site].spot===1;
+ const framing=camera.aspect<.86?Math.max(1.24,(centerCase?.75:[.54,.595,.60,.50][id])/camera.aspect):1.13;
+ const d=[14.25,20.5,30,44][id]*zoom*framing;
  const pitch=[.64,.73,.84,.93][id];
  const focus=1.23+(id>0?.4:0);
  panX=T.MathUtils.clamp(panX,-site.cols*1.1,site.cols*1.1);
@@ -2130,16 +2184,18 @@ function render(state,selected,t,dt,still,site){
  }
  for(const [k,obj] of Object.entries(rooms[shellId].userData.furnish))Build.place(obj,Build.pose(k));
  Furniture.draw(scene,{box,cyl,bar,rock,batch,decal,label,shade});
+ if(!Build.active){staffView();vaultView(dt)}
+ const caseSpot=Showcase.render(scene,camera,false);
+ const meterSide=id===0&&caseSpot!==1?0:caseSpot===2?-1:1;
+ refreshMeter(rooms[shellId].userData.meter,meterSide);
+ rooms[shellId].userData.lamps.forEach((lamp,i)=>lamp.visible=caseSpot!==i*2&&meterSide!==i*2-1);
  if(Build.active){
  for(const a of workers.values())a.root.visible=false;
  renderer.render(scene,Build.preview(scene));return {visible:false,x:0,y:0}
  }
- staffView();vaultView(dt);
  if(inspect)for(const cell of cells)cell.root.visible=false;
  const mat=rooms[shellId].userData.mat,matId=Rig.get().mat;
  mat.visible=!!matId;if(matId)mat.material.color.set(mats[matId][1]);
- const caseSpot=Showcase.render(scene,camera,false);
- rooms[shellId].userData.lamps.forEach((lamp,i)=>lamp.visible=caseSpot!==i*2);
  renderer.render(scene,camera);
  if(anyReady&&!inspect&&!deposit&&!Showcase.preview())(harvestPass??=makeHarvestPass())(t);
  const cell=cells[selected];
@@ -2512,7 +2568,7 @@ function drawShop(...args){
  salesFloor??=buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,texture,shade,ink,rand,loopMesh,leaf,baggie});
  return salesFloor.draw(...args)
 }
-return {pour,drawShop,pickShop:(x,y)=>salesFloor?.pick(x,y),beginPress,pressView,pressTargets,pullPress,seedColor:id=>'#'+petals[look(id)][0].toString(16).padStart(6,'0'),skipFlight(){if(!deposit)return false;clearFlight();return true},viewDesk,onDesk,deliver,beginJob,workView,endJob,snip,turn,targets:diagnostics,init(){outside.visible=false;resize();window.addEventListener('resize',resize)},render,hit,center,hover:i=>hover=i,
+return {onMeter,meterCenter,pour,drawShop,pickShop:(x,y)=>salesFloor?.pick(x,y),beginPress,pressView,pressTargets,pullPress,seedColor:id=>'#'+petals[look(id)][0].toString(16).padStart(6,'0'),skipFlight(){if(!deposit)return false;clearFlight();return true},viewDesk,onDesk,deliver,beginJob,workView,endJob,snip,turn,targets:diagnostics,init(){outside.visible=false;resize();window.addEventListener('resize',resize)},render,hit,center,hover:i=>hover=i,
 
  pan(dx,dy){const k=zoom*[14,20,29,40][area]/viewH;panX+=dx*k;panZ+=dy*k},
  zoom:dz=>zoom=T.MathUtils.clamp(zoom+dz,.43,1.38),reset,quality:q=>{quality=q;resize()}};
@@ -3220,12 +3276,20 @@ function researchTree(){
  });
  return html
 }
+function spareOffer(i){
+ const id=equipment[i],t=tier(i);
+ if(!id||!state.items[id]||t>=4)return null;
+ const level=upgrades[id][3]+[10,25,50,85][t],cost=upgrades[id][2]*[1,10,150,4000][t];
+ return {level,cost,ready:playerLevel()>=level&&state.cash>=cost}
+}
 function gearPage(){
  let html=spread('Equipment',fmt(state.cash))+'<p>Buy the original gear in Shop. Merge two spare parts to upgrade it. Each type has five tiers.</p>';
  equipment.forEach((id,i)=>{
- const cost=upgrades[id][2]*(tier(i)+1),has=state.items[id],held=state.co.spares[i];
- html+=row(upgrades[id][0],has?'Tier '+(tier(i)+1)+' • '+['+15% speed','+5 storage per spot','+1 bud per crop'][i]+' per merge • '+held+'/2 parts':'Buy in Shop → Gear',
- !has?link('Shop','shop'):tier(i)>=4?btn('Max','none',true):held===2?btn('Merge','merge-'+i):btn(fmt(cost),'spare-'+i,state.cash<cost))
+ const offer=spareOffer(i),held=state.co.spares[i],has=state.items[id];
+ const effect=['+15% speed','+5 storage per spot','+1 bud per crop'][i];
+ const detail=!has?'Shop → Gear • Level '+upgrades[id][3]:!offer?'Tier 5 • Fully upgraded':'Tier '+(tier(i)+1)+' • '+effect+' per merge • '+held+'/2 parts'+(held<2?' • Level '+offer.level:'');
+ html+=row(upgrades[id][0],detail,
+ !has?link('Shop','shop'):!offer?btn('Max','none',true):held===2?btn('Merge','merge-'+i):btn(fmt(offer.cost),'spare-'+i,!offer.ready))
  });return html
 }
 function team(){
@@ -3303,8 +3367,10 @@ function businessAction(what,id,n){
  }
  case 'merge':
  if(c.spares[n]===2&&tier(n)<4){c.gear[n]++;c.spares[n]=0;sound('win')}break;
- case 'spare':
- if(c.spares[n]<2&&tier(n)<4&&state.items[equipment[n]]&&purchase(upgrades[equipment[n]][2]*(tier(n)+1)))c.spares[n]++;break;
+ case 'spare':{
+ const offer=spareOffer(n);
+ if(c.spares[n]<2&&offer?.ready&&purchase(offer.cost))c.spares[n]++;break
+ }
  case 'mat':if(mats[n])Rig.get().mat=n;break;
  case 'theme':
  if(!c.decor.includes(n)&&purchase(decor[n][1]))c.decor.push(n);
@@ -3325,6 +3391,7 @@ function businessAction(what,id,n){
 </script>
 <script>'use strict';
 const Rig=(()=>{
+ const hydro={rack:{level:11,cost:1500},pump:{level:17,cost:2500}};
  const modes=[['Flow',2,1,1,0],['Sprint',3,1.55,0,0],['Heavy',3,.86,3,0],['Prism',3,1,0,25]];
  // Power draw per rail, live growth multiplier, lamp colour and unlock level.
  const profiles=[
@@ -3438,6 +3505,10 @@ const Rig=(()=>{
  const r=get(),i=selected,a=rack(i),p=slots()[i],left=pair(i),q=quote(r);
  const plant=strains[state.active],v=effect(r,a,i);
  const button=(name,key,price,off=false)=>btn(name+(price?' '+fmt(price):''),'rig-'+key,off||state.cash<price);
+ function hydroButton(key,label,power,off=false){
+ const {level,cost}=hydro[key],locked=playerLevel()<level;
+ return button(locked?'Lv '+level:needs(r,power)?'Power first':label,key,cost,locked||off||needs(r,power))
+ }
  let h=spread(Empire.siteName(state.site),fmt(state.cash))+'<div class="tabs">'+['Power','Pots & hydro','Cycles'].map((t,i)=>filterButton(t,'tab-'+i,tab===i)).join('')+'</div>';
  if(tab===0){
  h+=lighting(r);
@@ -3454,10 +3525,10 @@ const Rig=(()=>{
  h+=row(current[0]+' • '+current[1]+' power',a.pump?'Water left • '+state.supply.water:a.due?'Filling • '+clockLabel(a.due-state.seconds):a.tank+' / 4 charges • 1 per plant',a.pump?'Online':button('Refill','water',0,!!a.due||a.tank===4||state.supply.water<4-a.tank));
  h+='<div class="filters">'+modes.map(([label,power],j)=>filterButton(label,'rig-mode'+j,a.mode===j,needs(r,power-current[1]))).join('')+'</div><p>Flow adds 1 bud. Sprint gives +55% speed. Heavy adds 3 buds at −14% speed. Prism gives +25 quality. Advanced modes use 3 power.</p>';
  h+=row('One repeat','Auto-trim and restart once per manual planting. Trimmer repeats indefinitely.',button(a.repeat?'On':'Off','repeat',0));
- if(!a.pump)h+=row('Continuous pump','Draws from purchased water • +1 power',button(needs(r,1)?'Power first':'Install','pump',340,needs(r,1)));
+ if(!a.pump)h+=row('Continuous pump','Draws from purchased water • +1 power',hydroButton('pump','Install',1));
  h+=row('Start linked pair','Same strain • uses two seeds',button('Choose seeds','pair',0,[a.left,a.left+1].some(j=>slots()[j].seed!==null)));
  }else{
- h+=row('Hydroponic rack',left<0?'Use two empty neighbours. In Build, tap a pot and Align to restore spacing.':('Connect '+(left+1)+' + '+(left+2)+' • 2 power • 4 charges'),button(needs(r,2)?'Power first':'Link','rack',900,left<0||needs(r,2)));
+ h+=row('Hydroponic rack',left<0?'Use two empty neighbours. In Build, tap a pot and Align to restore spacing.':('Connect '+(left+1)+' + '+(left+2)+' • 2 power • 4 charges'),hydroButton('rack','Link',2,left<0));
  h+='<p>Linked pots share a strain, a tank and a growth mode. Refill takes 12s. A watering hand refills an empty rack in 5s.</p>'
  }
  h+=row('Spotlight • +15 quality',r.spot>=0?'On socket '+(r.spot+1)+' • tap again to store':'One socket • +1 power',button(r.spot===i?'Store':r.ownsSpot?'Assign':'Buy','spot',r.ownsSpot?0:120,!installed(i)||r.spot<0&&needs(r,1)));
@@ -3482,10 +3553,10 @@ const Rig=(()=>{
  case 'box':if(!purchase(260))return;r.boxes++;break;
  case 'light':if(coverage(r)>=r.pots.length||!free(nextRail(r))||!purchase(r.light<0?65:120))return;r.light++;toast('UV online • '+coverage(r)+' lit spaces');break;
  case 'spot':if(!installed(i)||r.spot<0&&!free(1)||!r.ownsSpot&&!purchase(120))return;r.ownsSpot=true;r.spot=r.spot===i?-1:i;break;
- case 'rack':if(left<0||!free(2)||!purchase(900))return;r.racks.push({left,repeat:true,pump:false,tank:4,mode:0,due:0});break;
+ case 'rack':if(playerLevel()<hydro.rack.level||left<0||!free(2)||!purchase(hydro.rack.cost))return;r.racks.push({left,repeat:true,pump:false,tank:4,mode:0,due:0});break;
  case 'water':if(!a||a.due||a.pump||a.tank===4||state.supply.water<4-a.tank)return;state.supply.water-=4-a.tank;a.due=state.seconds+12;break;
  case 'repeat':if(!a)return;a.repeat=!a.repeat;break;
- case 'pump':if(!a||a.pump||!free(1)||!purchase(340))return;a.pump=true;a.due=0;break;
+ case 'pump':if(playerLevel()<hydro.pump.level||!a||a.pump||!free(1)||!purchase(hydro.pump.cost))return;a.pump=true;a.due=0;break;
  case 'pair':if(!a||[a.left,a.left+1].some(j=>slots()[j].seed!==null))return;Empire.choose('pair');break;
  case 'fit':{
  const q=quote(r);if(!q.n||!purchase(q.cost))return;
@@ -4902,7 +4973,7 @@ const Empire=(()=>{
  if(!planted)return;
  if(bulk===true){state.league.goldenNugs--;toast('Planted '+planted+' • 1 Golden Nug spent')}
  state.active=i;closePanel();checkGoals();
- if(!bulk&&!p.water&&!employed('waterer'))toast(Rig.rack(selected)?'Fill the tank':'Tap the plant to water')
+ if(!bulk&&!p.water&&!employed('waterer'))toast(Rig.rack(selected)?'Fill the tank':needsHold(p)?'Hold the plant to water':'Tap the plant to water')
  }
  function plot(){
  const r=Rig.get(),room=Rig.fitted(r)<Rig.coverage(r);
@@ -4922,6 +4993,7 @@ const Empire=(()=>{
  const loose=stashLedger().roomLoose;
  return spread(siteName(state.site),Rig.fitted(r)+' pots')+switchRoom()+
  '<p>Tap a pot here to tend it. + Plant • ! Water • ✓ Trim</p>'+Rig.grid(true)+
+ (!state.items.tapWater&&playerLevel()>=upgrades.tapWater[3]?row('Tap watering available','Switch from holding to tapping • '+fmt(upgrades.tapWater[2]),btn('Gear','shopgear')):'')+
  row('Plant one',free+' empty pots • '+state.supply.water+' water in storage',btn('Plant','plantone',!free))+
  row('Plant All • 1 Golden Nug',nugBalance()+' • One use in this room',canSpendNug()?btn('Choose seeds','fill',free<2):btn('Earn Golden Nugs','league'))+
  row('Ready to trim',lot.filter(p=>p.progress>=1).length+' mature plants',btn('Trim','nexttrim',!lot.some(p=>p.progress>=1)))+
@@ -4975,16 +5047,23 @@ const Empire=(()=>{
  return h+btn('District map','go-cartel',false,'wide')
  }
  const tier=id=>state.items[id]?state.supply.tiers[id]||1:0;
- const interval=id=>[Infinity,26,14,6,2][tier(id)];
+ const shifts=[Infinity,26,14,6,2];
+ const interval=id=>shifts[tier(id)];
+ function promotion(id){
+ const t=tier(id);
+ if(!employees.includes(id)||t>=4||id==='shop'&&!street())return null;
+ const level=upgrades[id][3]+[0,12,38,78][t],cost=upgrades[id][2]*[1,20,500,15000][t];
+ return {level,cost,ready:playerLevel()>=level&&state.cash>=cost}
+ }
  const shift=id=>Math.floor(state.seconds/interval(id))>Math.floor(previous/interval(id));
  let previous=0,jobs=[];
  function crew(){
  let h=spread('Team',fmt(state.cash));
- for(const id of employees){
+ for(const id of [...employees].sort((a,b)=>upgrades[a][3]-upgrades[b][3])){
  if(id==='shop'&&!street())continue;
- const t=tier(id),[name,desc,base]=upgrades[id],cost=base*[1,6,55,1200][t],lv=[2,8,20,45][t];
- h+=row(name+' • '+t+' / 4',desc+' '+(t?'One job every '+interval(id)+'s.':'Starts at one job every 26s.'),t?btn(state[id]?'On':'Off','toggle-'+id):'');
- if(t<4)h+=row(t?'Upgrade • '+[26,14,6,2][t]+'s':'Hire',t===1&&id==='crew'?'Adds automatic replanting.':'Requires level '+lv,btn(fmt(cost),'promote-'+id,playerLevel()<lv||state.cash<cost))
+ const t=tier(id),[name,desc]=upgrades[id],next=promotion(id);
+ h+=row(name+' • '+t+' / 4',desc+(t?' Every '+interval(id)+'s.':''),t?btn(state[id]?'On':'Off','toggle-'+id):'');
+ if(next)h+=row((t?'Upgrade':'Hire')+' • Level '+next.level,'Every '+shifts[t+1]+'s'+(t===1&&id==='crew'?' • Adds automatic replanting':''),btn(fmt(next.cost),'promote-'+id,!next.ready))
  }
  return h+'<p>Each worker serves one plot at a time across all properties. Keep seeds and water in stock. At rank 2 the trimmer also replants harvested plots.</p>'
  }
@@ -5025,8 +5104,9 @@ const Empire=(()=>{
  case 'dual':if(canExpand()&&purchase(licenseCost)){state.dual=true;state.legal.license=true;if(!state.legal.branches[0])openStore(0);setupRooms();refresh();sound('win');burst(24,true)}break;
  case 'city':if(n<=state.district){openPanel('places');city=n;drawPanel()}break;
  case 'promote':{
- const t=tier(id);if(!employees.includes(id)||t>=4||playerLevel()<[2,8,20,45][t]||!purchase(upgrades[id][2]*[1,6,55,1200][t]))break;
- u.tiers[id]=t+1;state.items[id]=state[id]=true;break
+ const next=promotion(id);if(!next?.ready||!purchase(next.cost))break;
+ u.tiers[id]=tier(id)+1;state.items[id]=state[id]=true;
+ toast(upgrades[id][0]+' • Every '+interval(id)+'s');break
  }
  case 'mix':{
  const i=mixIndex(parentA,parentB);
@@ -5395,7 +5475,10 @@ const Showcase=(()=>{
  const site=sites[state.site],scale=shop?.82:1+Math.floor(site.rows/4)*.27;
  g.visible=true;g.scale.setScalar(scale);
  if(shop)g.position.set([-.27,2.22,4.43][c.spot],2.72,-3.42);
- else g.position.set((c.spot-1)*(site.cols*1.5+3)*.53,3.35*scale,-(site.rows*2.85+5)/2+.98);
+ else{
+ const aboveSafe=c.spot===1?[0,.85,2,2.65][state.site%4]:0;
+ g.position.set((c.spot-1)*(site.cols*1.5+3)*.53,3.35*scale+aboveSafe,-(site.rows*2.85+5)/2+.98)
+ }
  if(edit&&!wide){
  const dist=scale*Math.max(3,2.9/cam.aspect)/Math.tan(cam.fov*Math.PI/360);
  cam.position.copy(g.position);cam.position.z+=dist;cam.position.y+=scale*.18;
@@ -6176,16 +6259,20 @@ const sites=[
  {name:'Mega facility',cols:10,rows:8,price:16500}
 ];
 Empire.init();
+// Name, effect, purchase price and first purchase level. Ownership survives changes to these gates.
 const upgrades={
- stash:['Lockers','Double storage across all properties.',320],
- radio:['Jukebox','New visitors arrive twice as often.',430],
- speed:['Turbo lights','Watered crops grow 50% faster.',720],
- yield:['Super soil','Two extra buds per harvest.',1300],
- waterer:['Watering hand','Waters every dry plant across your farms.',175],
- crew:['Trimmer','Trims ripe plants. Rank 2 adds replanting.',620],
- packer:['Packer','Runs the packing press once per shift.',260],
- shop:['Sales clerk','Serves one door visitor per shift. Retail managers cover the shops.',2400]
+ stash:['Lockers','Double storage across all properties.',320,2],
+ radio:['Jukebox','New visitors arrive twice as often.',650,4],
+ tapWater:['Tap watering','Water a soil pot with one tap. Still uses one water.',2500,8],
+ speed:['Turbo lights','Watered crops grow 50% faster.',8500,12],
+ yield:['Super soil','Two extra buds per harvest.',32000,18],
+ packer:['Packer','Runs one load on your packing press.',5000,10],
+ waterer:['Watering hand','Waters one dry pot or refills a tank.',12000,14],
+ crew:['Trimmer','Trims ripe plants. Rank 2 adds replanting.',28000,19],
+ shop:['Sales clerk','Serves one door visitor. Retail managers cover the shops.',55000,23]
 };
+const shopGear=Object.keys(upgrades).filter(id=>!employees.includes(id));
+const canBuyGear=id=>shopGear.includes(id)&&!state.items[id]&&playerLevel()>=upgrades[id][3]&&state.cash>=upgrades[id][2];
 const goals=[
  ['First roots','Plant a seed',s=>s.planted,1,25],
  ['Fresh start','Water a plant',s=>s.watered,1,25],
@@ -6254,7 +6341,7 @@ const harvestSize=p=>(qty(p.seed)+Number(p.bloom>=.75)+(p.fed?2:0)+Math.floor(st
 const clusters=p=>Math.min(10,harvestSize(p));
 const rate=i=>Math.round(strains[i].value*(1+.05*state.supply.depots)*(1+state.district*.2+.04*state.league.levels[1]+.05*priceRanks(i))*prestigeBonus());
 const duration=i=>strains[i].time/(state.items.speed?1.5+.15*tier(0):1)/(1+.03*state.league.levels[0]+(research(1)?.15:0)+(employed('waterer')?.05*ability(0):0))/(eventActive(1)?1.25:eventActive(2)?.8:1)/(boosted('speed')?2:1);
-const cycleTime=p=>duration(p.seed)/(p.rig?.speed??1)/Rig.profile(Rig.get(p.farm)).speed;
+const cycleTime=p=>p.starter?5:duration(p.seed)/(p.rig?.speed??1)/Rig.profile(Rig.get(p.farm)).speed;
 const income=()=>Empire.street()?([0,1,4,12,35,90,240,600][state.district]||0):0;
 function burst(count=15,grand=false){
  if(state.still)return;
@@ -6323,12 +6410,11 @@ function water(p,fromTank=false){
  if(p.water||p.seed===null)return;
  if(!fromTank){if(!state.supply.water)return;state.supply.water--}
  p.water=true;state.watered++;
- if(p.starter){p.progress=1;state.tour=3}
 }
 // One pull may span several harvests. Keep quality and route per harvest.
 const pressTiers=[
- {size:1,level:1,cost:0},{size:2,level:2,cost:120},{size:4,level:4,cost:450},
- {size:8,level:7,cost:2200},{size:16,level:12,cost:12000},{size:32,level:20,cost:65000}
+ {size:1,level:1,cost:0},{size:2,level:3,cost:250},{size:4,level:7,cost:1600},
+ {size:8,level:16,cost:35000},{size:16,level:36,cost:850000},{size:32,level:75,cost:24000000}
 ];
 const pressSize=()=>pressTiers[state.supply.press].size;
 const nextPress=()=>pressTiers[state.supply.press+1];
@@ -6375,7 +6461,7 @@ function trim(p,replant=false){
  state.co.xp+=8;
  const farm=p.farm??state.lots.findIndex(lot=>lot?.includes(p));
  const batch={farm,legal:p.legal,seed:p.seed,n:harvestSize(p),quality:qualityValue(p)*(replant&&employed('crew')?1+ability(1)*.05:1)};trimRank(p.seed);
- if(p.starter)state.tour=4;
+ if(p.starter&&state.tour===3)state.tour=4;
  state.loose.push(batch);state.picked++;Records.track("harvests");Records.track("buds",batch.n);
  delete p.rig;delete p.bloom;delete p.repeat;delete p.starter;delete p.fed;delete p.grade;delete p.mutant;delete p.legal;delete p.farm;Object.assign(p,slot());
  if(replant&&Empire.tier('crew')>=2||repeat)place(p,farm,batch.seed,!!repeat);
@@ -6424,6 +6510,7 @@ function advance(dt){
  if(Rig.get(p.farm)?.uv===3)p.bloom=(p.bloom||0)+delta;
  p.progress+=delta
  }
+ if(p.starter&&p.progress>=1&&state.tour===2)state.tour=3;
  if(p.progress>=1&&p.repeat&&!employed('crew'))trim(p,false)
  }
  Empire.team(prev);
@@ -6495,6 +6582,7 @@ function action(direct=false){
  if(state.tour===0){nextGuide();return}
  if(state.tour===1&&p.seed!==null){toast('Pick a spot on the floor');return}
  if([2,3].includes(state.tour)&&!p.starter){selected=slots().findIndex(q=>q.starter);update();return}
+ if(state.tour===2&&p.water)return;
  if(state.tour===4){bagJob();return}
  if(state.tour===5){openPanel('sell');return}
  if(direct!==true&&p.seed===null&&stashLedger().roomLoose){bagJob();return}
@@ -6515,11 +6603,37 @@ function action(direct=false){
  })
  }else openPanel('plant')
 }
+const holdMs=1000;
+const needsHold=p=>p.starter||!state.items.tapWater;
+let watering=null;
+function beginWaterHold(index,input){
+ const p=slots()[index];
+ if(!p||p.seed===null||p.water||!needsHold(p)||Rig.rack(index)||!state.supply.water||
+    viewing||modal||moving>=0||Build.active||Bench.active||Floor.active||
+    !(state.tour===7||state.tour===2&&p.starter))return false;
+ if(watering)return true;
+ selected=index;
+ watering={p,input,start:performance.now(),cancel:Yard.pour(index)};
+ update();return true
+}
+function cancelWater(){
+ if(!watering)return;
+ watering.cancel();watering=null
+}
+function checkWaterHold(){
+ if(!watering)return;
+ const {p}=watering;
+ if(p!==slots()[selected]||p.water||p.seed===null||!state.supply.water||modal||viewing||Bench.active||Build.active||Floor.active||moving>=0)return cancelWater();
+ if(performance.now()-watering.start<holdMs)return;
+ watering=null;drag=null;
+ water(p);endJob(p.starter?'Watered!':'Watered • '+clockLabel(cycleTime(p)))
+}
 function startWater(p){
  if(Rig.rack(selected)){openPanel('rig');command('tab-1');return}
  if(!state.supply.water){openPanel('shop');toast('Buy water first');return}
  if(p.water||p.seed===null)return;
- water(p);Yard.pour(selected);endJob(p.starter?'Starter ready!':'Watered • '+clockLabel(cycleTime(p)))
+ if(needsHold(p)){toast('Hold to water');return}
+ water(p);Yard.pour(selected);endJob('Watered • '+clockLabel(cycleTime(p)))
 }
 function nextGuide(){
  if(state.tour===0){state.tour=1;selected=6}
@@ -6531,8 +6645,12 @@ function nextGuide(){
 let shown=-1;
 function guide(){
  const step=state.tour;
- if(shown===step)return;
- shown=step;$('guide').hidden=step>=7;
+ const growing=step===2&&slots().find(p=>p.starter&&p.water);
+ if(growing)put('continue',clockLabel((1-growing.progress)*cycleTime(growing)));
+ const phase=growing?'growing':step;
+ if(shown===phase)return;
+ shown=phase;$('guide').hidden=step>=7;
+ $('continue').disabled=!!growing;
  $('game').classList.toggle('guided',step<7);
  $('game').classList.toggle('intro',step===0);
  if(step>=7)return;
@@ -6540,7 +6658,8 @@ function guide(){
  const lines=[
  ['Hey, I’m Roxy. We’ve got one pot, a starter lamp and an empty wallet. Let’s earn our second plot.','Let’s grow'],
  ['Tap any floor spot to place your free pot. This first seed is on me. Future pots cost $60.','Pick for me'],
- ['Tap the plant to water it. Each plant uses one water.','Water'],
+ growing?['Watch it grow! Your first plant takes five seconds. Wait for the gold outline.',$('continue').textContent]:
+ ['Hold the plant or the button until the bar fills. Each plant uses one water.','Hold to water'],
  ['Gold means ready! Tap or swipe to trim. Right-drag to turn, or hold one finger and swipe with a second.','Trim'],
  ['Tap Pack. Pull the green handle once per bud. Upgrade the press in Shop → Gear to seal more at once.','Pack'],
  ['Ziggy wants one pouch. Sell him one and keep the rest for later.','Answer'],
@@ -6551,10 +6670,19 @@ function guide(){
  
 }
 function plotStatus(p){
- return p.seed===null?'Plant here':!p.water?p.rig?.mode!=null?'Refill tank':'Needs water':p.progress>=1?'Ready!':clockLabel((1-p.progress)*cycleTime(p))+' • '+Math.floor(p.progress*100)+'%'
+ return p.seed===null?'Plant here':!p.water?p.rig?.mode!=null?'Refill tank':needsHold(p)?'Hold to water':'Tap to water':p.progress>=1?'Ready!':clockLabel((1-p.progress)*cycleTime(p))+' • '+Math.floor(p.progress*100)+'%'
 }
 function put(id,value){if($(id).textContent!==String(value))$(id).textContent=value}
 const compactValue=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1});
+let previousLevel;
+function announceShopLevel(level){
+ if(level>previousLevel&&state.tour===7){
+ const id=Object.keys(upgrades).find(k=>!state.items[k]&&upgrades[k][3]===level);
+ const item=id?upgrades[id][0]:nextPress()?.level===level?'Packing press':'';
+ if(item)toast('Level '+level+' • '+item+' in Shop → '+(employees.includes(id)?'Crew':'Gear'))
+ }
+ previousLevel=level
+}
 function update(){
  $('game').classList.toggle('quiet',state.still);
  Floor.hud();calendar();const jobs=allJobs().filter(j=>!j.claimed&&progressOf(j)>=j.n).length;
@@ -6567,13 +6695,13 @@ function update(){
  for(const [id,value] of [['waterLeft',s.supply.water],['seedsLeft',seeds],['bagsLeft',ledger.roomPacked],['nugsLeft',s.league.goldenNugs]]){
  put(id,compactValue.format(value));$(id).classList.toggle('empty',value===0)
  }
- $('powerUsed').style.color='#'+Rig.profile(Rig.get()).tint.toString(16);
- put('powerUsed',Rig.load(Rig.get())+'/'+Rig.power(Rig.get()));
  $('tradeName').textContent=Empire.licensed()?'Stores':'Sell';
  put('capacity',ledger.roomLoose===1?' bud':' buds');
  put('day','Day '+compactValue.format(day()));
  put('level','LV. '+playerLevel());put('title',districts[s.district][2]);
- $('xp').style.width=(100*s.co.xp/(18*playerLevel()**2))+'%';
+ const level=playerLevel(),startXP=18*(level-1)**2,nextXP=18*level**2;
+ announceShopLevel(level);
+ $('xp').style.width=(100*(s.co.xp-startXP)/(nextXP-startXP))+'%';
  put('incident',eventActive(s.co.event)?businessEvents[s.co.event][0]:'');
  if(viewing){
  put('deskMoney',fmt(s.cash));put('deskStock',ledger.roomLoose+' loose '+(ledger.roomLoose===1?'bud':'buds')+' • '+ledger.roomPacked+(ledger.roomPacked===1?' baggie':' baggies'));
@@ -6583,6 +6711,11 @@ function update(){
  put('property',Empire.siteName(s.site)+(s.site>0&&s.site!==Empire.second&&s.dual?Empire.licensed()?' • Legal':' • Underground':''));put('filled',here.filter(q=>q.seed!==null).length+'/'+Rig.fitted(Rig.get()));
  put('strain',moving>=0?'Pick a spot':empty?'Choose seed':(p.mutant?'★ ':'')+strains[p.seed].name);
  put('status',moving>=0?'Tap to move':ready?'Ready • Trim':plotStatus(p));$('status').style.background=ready?'var(--green)':'var(--yellow)';
+ if(watering?.p===p){
+ const pct=Math.min(100,Math.floor((performance.now()-watering.start)*100/holdMs));
+ put('status','Watering • '+pct+'%');
+ $('status').style.background='linear-gradient(to right,#59deff '+pct+'%,#fff6db '+pct+'%)'
+ }
  put('verb',moving>=0?'Move':empty&&ledger.roomLoose?'Pack':empty?'Plant':!p.water?'Water':ready?'Trim':'Inspect');
  const iconId=empty&&ledger.roomLoose?'bag':empty?'leaf':!p.water?'drop':ready?'cut':'house';
  $('actionIcon').firstChild.setAttribute('href','#'+iconId);
@@ -6592,6 +6725,7 @@ function update(){
  if(!ledger.roomLoose){put('verb','Equip');$('actionIcon').firstChild.setAttribute('href','#gear')}
  }
  if(p.seed!==null&&!p.water&&Rig.rack(selected))put('verb','Tank');
+ else if(!empty&&!p.water&&needsHold(p)&&moving<0)put('verb','Hold to water');
  if(s.tour===4){put('strain','Pack harvest');put('status',pouchCount(ledger.roomLoose))}
  if(s.tour===5){put('strain','First sale');put('status','Answer the door')}
  const v=s.queue[0],button=$('visitor');button.hidden=v===undefined||s.tour<5;
@@ -6620,16 +6754,12 @@ function shop(){
  if(tab===0)return html+Empire.supply();
  if(tab===2)return html+Empire.crew();
  html+=pressUpgrade();
- {
- for(const id of tab===1?['stash','radio','speed','yield']:employees){
- const [name,desc,price]=upgrades[id],has=state.items[id];
- const b=has&&tab===2?btn(state[id]?'On':'Off','toggle-'+id):btn(has?'Owned':fmt(price),'buy-'+id,has||state.cash<price);
- html+=row(name,desc,b)
+ for(const id of shopGear){
+ const [name,desc,price,level]=upgrades[id],has=state.items[id];
+ html+=row(name+(!has&&playerLevel()<level?' • Level '+level:''),desc,
+ btn(has?'Owned':fmt(price),'buy-'+id,!canBuyGear(id)))
  }
- if(tab===1)html+=btn('Pots • UV lights • Hydroponics','equip',false,'wide')+feedOptions();
- if(tab===2)html+='<p>Hire once, then switch each job on or off. Staff gain experience and keep working while you’re away. Leave space in storage for harvests.</p>'
- }
- return html
+ return html+btn('Pots • UV lights • Hydroponics','equip',false,'wide')+feedOptions()
 }
 function places(){return Empire.places()}
 function work(){return Empire.grow()}
@@ -6693,7 +6823,7 @@ function helpPanel(){
  const law=Empire.legal(),street=Empire.street();
  let h=title('Roxy’s quick guide');
  h+=row('1 • Choose a pot','Tap an empty pot to plant for free. Tasks → Plant All costs 1 Golden Nug per use. Earn one through the weekly League challenge.',btn('Supplies','go-shop'));
- h+=row('2 • Grow','Tap a dry plant to water. Your starter ripens immediately. Later crops take time. Buy seeds and water in Shop.',btn('Tasks','work'));
+ h+=row('2 • Grow','Hold a dry plant for one second. The tutorial plant grows in five seconds. From level '+upgrades.tapWater[3]+', buy Tap watering for '+fmt(upgrades.tapWater[2])+' in Shop → Gear. Buy seeds and water in Shop.',btn('Tasks','work'));
  h+=row('3 • Trim and pack','Tap or swipe to cut. Right-drag or hold one finger and swipe with another to rotate. Pull once per load. Upgrade the press in Shop → Gear.',btn('Stash','go-stash'));
  if(!law)h+=row('Open The Green Door',Empire.requirement()+' • Visit the legal grow room from Tasks.',btn('Empire','go-cartel'));
  if(law)h+=row('4 • Supply your store','Stash → Send stock. Pick the destination and quantity. In the store, use Stock → Fill, open the shop and tap a shopper at the till.',btn('Stores','go-legal'));
@@ -6765,6 +6895,7 @@ function command(cmd){
  case 'goods':receipt=Workshop.sale(visitor,n);if(receipt){cashPending+=receipt.amount;sound('money')}break;
  case 'rig':Rig.change(id);break;
  case 'equip':openPanel('rig');return;
+ case 'shopgear':openPanel('shop');command('tab-1');return;
  case 'hydro':openPanel('rig');command('tab-1');return;
  case 'job':claimJob(n);break;
  case 'lab':labUpgrade(n);break;
@@ -6800,9 +6931,9 @@ function command(cmd){
  case 'league':openPanel('league');return;
  case 'seed':openPanel('shop');return;
  case 'buy':
- if(employees.includes(id)||state.items[id]||!purchase(upgrades[id][2]))return;
+ if(!canBuyGear(id)||!purchase(upgrades[id][2]))return;
  state.items[id]=true;toast(upgrades[id][0]+' unlocked!');
- if(id==='radio'||id==='shop')state.nextVisit=Math.min(state.nextVisit,state.seconds+arrivalDelay());break;
+ if(id==='radio')state.nextVisit=Math.min(state.nextVisit,state.seconds+arrivalDelay());break;
  case 'toggle':
  state[id]=!state[id];if(id==='quality')Yard.quality(state.quality?1:.69);
  sound('click');break;
@@ -6823,7 +6954,7 @@ function command(cmd){
 function bind(){
  Floor.bind();Build.bind();Booster.bind($('content'));
  $('mentor').innerHTML=portrait(8);$('continue').onclick=nextGuide;
- $('skip').onclick=()=>{state.tour=7;for(const p of slots())delete p.starter;save();update()};
+ $('skip').onclick=()=>{cancelWater();state.tour=7;for(const p of slots())if(!p.water)delete p.starter;save();update()};
  $('leave').onclick=()=>{Bench.close();update()};
  $('breakdown').onclick=()=>{deskMode(false);openPanel('stash')};
  $('breakdown').title='View inventory by location';$('deskExit').onclick=()=>deskMode(false);
@@ -6853,6 +6984,24 @@ function bind(){
  $('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
  $('action').onclick=()=>action();
  $('marker').onclick=()=>action(true);
+ // Consume the click following a hold so release cannot inspect or trim the crop.
+ const waterButtons=[$('continue'),$('marker'),$('action')];
+ for(const button of waterButtons){
+ const click=button.onclick;
+ let held=false;
+ button.onpointerdown=e=>{
+ held=e.button===0&&beginWaterHold(selected,e.pointerId);
+ if(held)button.setPointerCapture(e.pointerId)
+ };
+ button.onclick=e=>{if(!held||!e.detail)click(e);held=false}
+ }
+ addEventListener('pointerdown',e=>{if(watering&&watering.input!==e.pointerId)cancelWater()},true);
+ addEventListener('pointerup',e=>{if(watering?.input===e.pointerId){checkWaterHold();cancelWater()}},true);
+ for(const type of ['pointercancel','lostpointercapture'])addEventListener(type,e=>{
+ if(watering?.input===e.pointerId)cancelWater()
+ },true);
+ addEventListener('blur',()=>{cancelWater();drag=null});
+ addEventListener('keyup',e=>{if(watering?.input===e.code){checkWaterHold();cancelWater()}});
  const yard=$('yard'),touches=new Map();
  let pinch=0;
  const distance=()=>{const [a,b]=touches.values();return Math.hypot(a.x-b.x,a.y-b.y)};
@@ -6865,6 +7014,7 @@ function bind(){
  if(Floor.active){Floor.tap(e.clientX,e.clientY);return}
  if(Yard.skipFlight())return;
  const hit=Yard.hit(e.clientX,e.clientY);
+ if(e.button===0)beginWaterHold(hit,e.pointerId);
  drag={x:e.clientX,y:e.clientY,start:e.clientX,top:e.clientY,moved:false,source:slots()[hit]?.seed!=null?hit:-1};yard.setPointerCapture(e.pointerId)
  };
  yard.onpointermove=e=>{
@@ -6878,11 +7028,12 @@ function bind(){
  if(drag){
  if(Math.hypot(e.clientX-drag.start,e.clientY-drag.top)>7)drag.moved=true;
  if(drag.moved){
+ cancelWater();
  if(drag.source===-1)Yard.pan(drag.x-e.clientX,drag.y-e.clientY);
  else{selected=drag.source;moving=selected}
  }
  drag.x=e.clientX;drag.y=e.clientY;yard.style.cursor='grabbing'
- }else yard.style.cursor=hit<0?'grab':'pointer'
+ }else yard.style.cursor=hit<0&&!Yard.onMeter(e.clientX,e.clientY)?'grab':'pointer'
  };
  yard.onpointerup=e=>{
  touches.delete(e.pointerId);
@@ -6890,6 +7041,7 @@ function bind(){
  const hit=Yard.hit(e.clientX,e.clientY,drag.moved&&drag.source>=0),{moved,source}=drag;drag=null;
  if(moved){if(source>=0)relocate(source,hit);return}
  if(viewing){deskMode(false);return}
+ if(state.tour===7&&moving<0&&hit<0&&Yard.onMeter(e.clientX,e.clientY)){openPanel('rig');return}
  if(state.tour===7&&moving<0&&hit<0&&Yard.onDesk(e.clientX,e.clientY)){deskMode(true);return}
  if(hit<0){moving=-1;Yard.reset();return}
  if(moving>=0){relocate(moving,hit);return}
@@ -6902,6 +7054,9 @@ function bind(){
  addEventListener('keydown',e=>{
  if(!state.path||e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;
  const k=e.key.toLowerCase();
+ if((k==='e'||(k===' '||k==='enter')&&waterButtons.includes(e.target))&&beginWaterHold(selected,e.code)){
+ e.preventDefault();return
+ }
  if(Bench.active){if(k==='escape')Bench.close();if(k==='arrowleft')Yard.turn(-1);if(k==='arrowright')Yard.turn(1);return}
  if(Floor.active&&!modal){if(k==='escape'||k==='6')Floor.hide();return}
  if(viewing){deskMode(false);return}
@@ -6925,13 +7080,14 @@ function bind(){
  if(['1','2','3','4','5','escape'].includes(k))openPanel({'1':'shop','2':Empire.licensed()?'legal':'sell','3':'cartel','4':'places','5':'work','escape':'settings'}[k])
  });
  addEventListener('pagehide',save);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else {if(!Build.active)away();last=performance.now()}})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelWater();save()}else {if(!Build.active)away();last=performance.now()}})
 }
 let last=0;
 function frame(t){
  requestAnimationFrame(frame);if(document.hidden)return;
  const dt=Math.min(2,Math.max(0,(t-last)/1000));last=t;
  if(!Build.active){advance(dt);if(!state.still)now+=dt}
+ checkWaterHold();
  if(!Build.active&&t-lastUpdate>110){checkGoals();update();lastUpdate=t;if(modal)drawPanel()}
  if(t-lastSave>2000){save();lastSave=t}
  if(Bench.active)return;

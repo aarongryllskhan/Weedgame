@@ -185,12 +185,20 @@ function researchTree(){
  });
  return html
 }
+function spareOffer(i){
+ const id=equipment[i],t=tier(i);
+ if(!id||!state.items[id]||t>=4)return null;
+ const level=upgrades[id][3]+[10,25,50,85][t],cost=upgrades[id][2]*[1,10,150,4000][t];
+ return {level,cost,ready:playerLevel()>=level&&state.cash>=cost}
+}
 function gearPage(){
  let html=spread('Equipment',fmt(state.cash))+'<p>Buy the original gear in Shop. Merge two spare parts to upgrade it. Each type has five tiers.</p>';
  equipment.forEach((id,i)=>{
- const cost=upgrades[id][2]*(tier(i)+1),has=state.items[id],held=state.co.spares[i];
- html+=row(upgrades[id][0],has?'Tier '+(tier(i)+1)+' • '+['+15% speed','+5 storage per spot','+1 bud per crop'][i]+' per merge • '+held+'/2 parts':'Buy in Shop → Gear',
- !has?link('Shop','shop'):tier(i)>=4?btn('Max','none',true):held===2?btn('Merge','merge-'+i):btn(fmt(cost),'spare-'+i,state.cash<cost))
+ const offer=spareOffer(i),held=state.co.spares[i],has=state.items[id];
+ const effect=['+15% speed','+5 storage per spot','+1 bud per crop'][i];
+ const detail=!has?'Shop → Gear • Level '+upgrades[id][3]:!offer?'Tier 5 • Fully upgraded':'Tier '+(tier(i)+1)+' • '+effect+' per merge • '+held+'/2 parts'+(held<2?' • Level '+offer.level:'');
+ html+=row(upgrades[id][0],detail,
+ !has?link('Shop','shop'):!offer?btn('Max','none',true):held===2?btn('Merge','merge-'+i):btn(fmt(offer.cost),'spare-'+i,!offer.ready))
  });return html
 }
 function team(){
@@ -268,8 +276,10 @@ function businessAction(what,id,n){
  }
  case 'merge':
  if(c.spares[n]===2&&tier(n)<4){c.gear[n]++;c.spares[n]=0;sound('win')}break;
- case 'spare':
- if(c.spares[n]<2&&tier(n)<4&&state.items[equipment[n]]&&purchase(upgrades[equipment[n]][2]*(tier(n)+1)))c.spares[n]++;break;
+ case 'spare':{
+ const offer=spareOffer(n);
+ if(c.spares[n]<2&&offer?.ready&&purchase(offer.cost))c.spares[n]++;break
+ }
  case 'mat':if(mats[n])Rig.get().mat=n;break;
  case 'theme':
  if(!c.decor.includes(n)&&purchase(decor[n][1]))c.decor.push(n);

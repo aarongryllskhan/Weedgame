@@ -30,9 +30,15 @@ const assert=require('node:assert/strict');
  recordStrain(shopSeeds[3],1);command('packseed-'+id);
  return [refuse,state.stock[0],locked,near,Empire.available(id)]
  }),[true,9,true,false,1]);
- await tap('[data-supply="rig"]');await cmd('rig-light');await shot('uv-panel');await tap('#close');
- assert.equal(await p.locator('#powerUsed').innerText(),'3/3');
- await tap('[data-supply="rig"]');
+ const meter=async (draw,limit)=>{
+ await p.waitForFunction(([a,b])=>{const m=Yard.meterCenter();return m.draw===a&&m.limit===b},[draw,limit]);
+ const {x,y}=await p.evaluate(()=>Yard.meterCenter());
+ await p.touchscreen.tap(x,y);
+ await p.waitForFunction(()=>modal==='rig')
+ };
+ assert.equal(await p.locator('#powerUsed').count(),0);
+ await shot('wall-meter');await meter(1,3);await cmd('rig-light');await shot('uv-panel');await tap('#close');
+ await meter(3,3);
  assert.equal(await p.locator('[data-cmd="rig-uv2"]').isDisabled(),true);
  await cmd('rig-uv1');assert.equal(await p.evaluate(()=>Rig.load(Rig.get())),2);
  await cmd('rig-box');await cmd('rig-uv2');await tap('#close');
@@ -55,7 +61,7 @@ const assert=require('node:assert/strict');
  await tap('#hq');await cmd('tab-2');await cmd('go-book');await shot('strain-badges');
  assert.equal(await p.locator('.medals .earned').count(),5);
  await tap('#close');await p.evaluate(()=>{state.queue=[];state.nextVisit=state.seconds+50;Rig.change('uv0')});
- await p.evaluate(()=>{Rig.change('fit');state.supply.seeds[0]=10;for(const s of slots())place(s);state.supply.water=30;state.still=false;state.stock[1]=4;state.stock[0]=5});
+ await p.evaluate(()=>{command('buy-tapWater');Rig.change('fit');state.supply.seeds[0]=10;for(const s of slots())place(s);state.supply.water=30;state.still=false;state.stock[1]=4;state.stock[0]=5});
  await p.setViewportSize({width:1280,height:800});await shot('uv-room');
  for(const i of [0,1]){
  const {x,y}=await p.evaluate(i=>Yard.center(i),i);
@@ -70,6 +76,7 @@ const assert=require('node:assert/strict');
  assert.match(await p.locator('#content').innerText(),/Baggies sealed/);await cmd('close');
  await p.evaluate(()=>{state.items={};state.queue=[];state.cash=1000000;command('dual');command('lot-32');state.supply.seeds[0]=3;place(slots()[6]);water(slots()[6]);slots()[6].progress=1;const b=trim(slots()[6]);pack(b);save()});
  assert.deepEqual(await p.evaluate(()=>[state.lots[0][6].seed,slots()[6].seed,Empire.licensed(),stashLedger().roomPacked]),[0,null,true,4]);
+ await meter(1,3);await tap('#close');
  await tap('#visitShop');await tap('[data-open="fldesign"]');await cmd('go-flexpand');
  await shot('shop-plan');await cmd('flbuy-15');await shot('shop-preview');await tap('#fitCancel');
  assert.equal(await p.locator('[data-cmd=flbuy-17]').isDisabled(),true);
@@ -89,6 +96,7 @@ const assert=require('node:assert/strict');
  await p.reload();await ready();
  assert.deepEqual(await p.evaluate(()=>[space(0),state.floorData[1].layout.items[0].z,state.site]),[1228,6,32]);
  await p.evaluate(()=>{state.cash=1e6;command('lot-3');state.stock[0]=2000;state.stock[1]=1000;state.cash=3e7;state.loose.push({seed:0,n:400,farm:3});state.legal.licensed[3]=false});
+ await meter(0,3);await tap('#close');
  await p.waitForTimeout(400);await p.evaluate(()=>deskMode(true));await shot('safe');
  // A retired shop returns its inventory once, preserves purchases and stays locked.
  await p.evaluate(()=>{

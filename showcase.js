@@ -106,7 +106,10 @@ const Showcase=(()=>{
  const site=sites[state.site],scale=shop?.82:1+Math.floor(site.rows/4)*.27;
  g.visible=true;g.scale.setScalar(scale);
  if(shop)g.position.set([-.27,2.22,4.43][c.spot],2.72,-3.42);
- else g.position.set((c.spot-1)*(site.cols*1.5+3)*.53,3.35*scale,-(site.rows*2.85+5)/2+.98);
+ else{
+ const aboveSafe=c.spot===1?[0,.85,2,2.65][state.site%4]:0;
+ g.position.set((c.spot-1)*(site.cols*1.5+3)*.53,3.35*scale+aboveSafe,-(site.rows*2.85+5)/2+.98)
+ }
  if(edit&&!wide){
  const dist=scale*Math.max(3,2.9/cam.aspect)/Math.tan(cam.fov*Math.PI/360);
  cam.position.copy(g.position);cam.position.z+=dist;cam.position.y+=scale*.18;

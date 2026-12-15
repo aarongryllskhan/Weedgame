@@ -138,6 +138,10 @@ body:has(#overlay:not([hidden])) #popups{top:auto;bottom:1.4rem}
 #speechButtons{margin-top:.47rem;gap:1.1rem;justify-content:flex-end}
 #skip{font-size:1.05rem;color:#c5b9cc}
 #continue{font-size:1.27rem;padding:.32rem .85rem}
+#continue,#marker,#action{touch-action:none;-webkit-touch-callout:none}
+#status{white-space:nowrap}
+#continue:disabled{background:#86e4ff;color:var(--ink)}
+#game #action:has(#actionIcon use[href="#drop"]) #verb{font-size:1.65rem;white-space:nowrap}
 .guided #bottom,body:has(#guide:not([hidden])) #bottom{display:none}
 .guided #location,.guided [data-open],.intro #yard{pointer-events:none}
 .meeting{gap:.72rem;background:#17141d;border-radius:.5rem;margin:.8rem 0;padding:.75rem 1rem .65rem .1rem;min-height:8rem}

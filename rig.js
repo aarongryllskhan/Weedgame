@@ -1,5 +1,6 @@
 'use strict';
 const Rig=(()=>{
+ const hydro={rack:{level:11,cost:1500},pump:{level:17,cost:2500}};
  const modes=[['Flow',2,1,1,0],['Sprint',3,1.55,0,0],['Heavy',3,.86,3,0],['Prism',3,1,0,25]];
  // Power draw per rail, live growth multiplier, lamp colour and unlock level.
  const profiles=[
@@ -113,6 +114,10 @@ const Rig=(()=>{
  const r=get(),i=selected,a=rack(i),p=slots()[i],left=pair(i),q=quote(r);
  const plant=strains[state.active],v=effect(r,a,i);
  const button=(name,key,price,off=false)=>btn(name+(price?' '+fmt(price):''),'rig-'+key,off||state.cash<price);
+ function hydroButton(key,label,power,off=false){
+ const {level,cost}=hydro[key],locked=playerLevel()<level;
+ return button(locked?'Lv '+level:needs(r,power)?'Power first':label,key,cost,locked||off||needs(r,power))
+ }
  let h=spread(Empire.siteName(state.site),fmt(state.cash))+'<div class="tabs">'+['Power','Pots & hydro','Cycles'].map((t,i)=>filterButton(t,'tab-'+i,tab===i)).join('')+'</div>';
  if(tab===0){
  h+=lighting(r);
@@ -129,10 +134,10 @@ const Rig=(()=>{
  h+=row(current[0]+' • '+current[1]+' power',a.pump?'Water left • '+state.supply.water:a.due?'Filling • '+clockLabel(a.due-state.seconds):a.tank+' / 4 charges • 1 per plant',a.pump?'Online':button('Refill','water',0,!!a.due||a.tank===4||state.supply.water<4-a.tank));
  h+='<div class="filters">'+modes.map(([label,power],j)=>filterButton(label,'rig-mode'+j,a.mode===j,needs(r,power-current[1]))).join('')+'</div><p>Flow adds 1 bud. Sprint gives +55% speed. Heavy adds 3 buds at −14% speed. Prism gives +25 quality. Advanced modes use 3 power.</p>';
  h+=row('One repeat','Auto-trim and restart once per manual planting. Trimmer repeats indefinitely.',button(a.repeat?'On':'Off','repeat',0));
- if(!a.pump)h+=row('Continuous pump','Draws from purchased water • +1 power',button(needs(r,1)?'Power first':'Install','pump',340,needs(r,1)));
+ if(!a.pump)h+=row('Continuous pump','Draws from purchased water • +1 power',hydroButton('pump','Install',1));
  h+=row('Start linked pair','Same strain • uses two seeds',button('Choose seeds','pair',0,[a.left,a.left+1].some(j=>slots()[j].seed!==null)));
  }else{
- h+=row('Hydroponic rack',left<0?'Use two empty neighbours. In Build, tap a pot and Align to restore spacing.':('Connect '+(left+1)+' + '+(left+2)+' • 2 power • 4 charges'),button(needs(r,2)?'Power first':'Link','rack',900,left<0||needs(r,2)));
+ h+=row('Hydroponic rack',left<0?'Use two empty neighbours. In Build, tap a pot and Align to restore spacing.':('Connect '+(left+1)+' + '+(left+2)+' • 2 power • 4 charges'),hydroButton('rack','Link',2,left<0));
  h+='<p>Linked pots share a strain, a tank and a growth mode. Refill takes 12s. A watering hand refills an empty rack in 5s.</p>'
  }
  h+=row('Spotlight • +15 quality',r.spot>=0?'On socket '+(r.spot+1)+' • tap again to store':'One socket • +1 power',button(r.spot===i?'Store':r.ownsSpot?'Assign':'Buy','spot',r.ownsSpot?0:120,!installed(i)||r.spot<0&&needs(r,1)));
@@ -157,10 +162,10 @@ const Rig=(()=>{
  case 'box':if(!purchase(260))return;r.boxes++;break;
  case 'light':if(coverage(r)>=r.pots.length||!free(nextRail(r))||!purchase(r.light<0?65:120))return;r.light++;toast('UV online • '+coverage(r)+' lit spaces');break;
  case 'spot':if(!installed(i)||r.spot<0&&!free(1)||!r.ownsSpot&&!purchase(120))return;r.ownsSpot=true;r.spot=r.spot===i?-1:i;break;
- case 'rack':if(left<0||!free(2)||!purchase(900))return;r.racks.push({left,repeat:true,pump:false,tank:4,mode:0,due:0});break;
+ case 'rack':if(playerLevel()<hydro.rack.level||left<0||!free(2)||!purchase(hydro.rack.cost))return;r.racks.push({left,repeat:true,pump:false,tank:4,mode:0,due:0});break;
  case 'water':if(!a||a.due||a.pump||a.tank===4||state.supply.water<4-a.tank)return;state.supply.water-=4-a.tank;a.due=state.seconds+12;break;
  case 'repeat':if(!a)return;a.repeat=!a.repeat;break;
- case 'pump':if(!a||a.pump||!free(1)||!purchase(340))return;a.pump=true;a.due=0;break;
+ case 'pump':if(playerLevel()<hydro.pump.level||!a||a.pump||!free(1)||!purchase(hydro.pump.cost))return;a.pump=true;a.due=0;break;
  case 'pair':if(!a||[a.left,a.left+1].some(j=>slots()[j].seed!==null))return;Empire.choose('pair');break;
  case 'fit':{
  const q=quote(r);if(!q.n||!purchase(q.cost))return;

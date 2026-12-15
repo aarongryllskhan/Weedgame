@@ -538,6 +538,55 @@ const upperWall=texture(768,768,(c,w,h)=>{
 });
 upperWall.wrapS=upperWall.wrapT=T.RepeatWrapping;upperWall.repeat.set(20,8);
 const brickMaterial=new T.MeshLambertMaterial({map:upperWall});
+// One fixed instrument per room shell. Redraw its face only when the live circuit changes.
+function makeMeter(root,width,depth){
+ const mount=group(root,0,2.62,-depth/2+1.05),body=group(mount);
+ mount.scale.setScalar(width/18);
+ body.rotation.x=-.42;
+ for(const side of [-1,1]){
+ bar(mount,0x282338,[side*1.62,.49,0],[side*1.62,1.6,-.57],.065,true);
+ box(body,0xf7a435,side*2.22,0,0,.18,1.26,.35);
+ for(const y of [-.5,.5])cyl(body,0x34283c,side*2.22,y,.2,.058,.06,8,1,PI/2)
+ }
+ box(body,0x181420,0,0,0,4.39,1.63,.38);
+ box(body,0x718294,0,0,.2,4.23,1.47,.044);
+ batch(mount,false);
+ const map=texture(840,280,()=>{}),face=decal(body,map,0,0,.23,4.14,1.38);
+ face.material.transparent=false;face.material.depthWrite=true;
+ return {mount,face,map,width}
+}
+function refreshMeter(m,side){
+ const r=Rig.get(),draw=Rig.load(r),limit=Rig.power(r),tint=Rig.profile(r).tint;
+ m.mount.position.x=side*m.width*.278;
+ m.mount.position.y=side?4.12+Math.max(0,m.width-24)*.16:2.62;
+ m.mount.rotation.y=-side*.08;
+ m.mount.scale.setScalar(side?m.width/19.5:1);
+ if(draw===m.draw&&limit===m.limit&&tint===m.tint)return;
+ Object.assign(m,{draw,limit,tint});
+ const c=m.map.image.getContext('2d'),full=draw>=limit;
+ c.fillStyle='#141327';c.fillRect(0,0,840,280);
+ c.fillStyle=full?'#ff9b35':'#ffe139';
+ c.beginPath();c.moveTo(108,24);c.lineTo(195,24);c.lineTo(128,110);c.lineTo(184,110);
+ c.lineTo(51,251);c.lineTo(89,153);c.lineTo(30,153);c.fill();
+ c.font='95px Bangers';c.fillText('POWER',200,129,190);
+ c.fillStyle='#fff9da';c.font='185px Bangers';c.textAlign='center';c.fillText(draw+' / '+limit,615,166,380);
+ const lit=full?12:draw?Math.max(1,Math.min(11,Math.round(draw/limit*12))):0;
+ for(let j=0;j<12;j++){
+ c.fillStyle=j>=lit?'#40384f':full?'#ff9b35':'#'+tint.toString(16).padStart(6,'0');
+ c.fillRect(209+j*50,204,42,39)
+ }
+ m.map.needsUpdate=true
+}
+function onMeter(x,y){
+ const meter=rooms[shellId]?.userData.meter;
+ if(!meter||deposit||inspect||Build.active)return false;
+ ray.setFromCamera(new T.Vector2(x/viewW*2-1,1-y/viewH*2),camera);
+ return ray.intersectObject(meter.face,false).length>0
+}
+function meterCenter(){
+ const meter=rooms[shellId].userData.meter;
+ return {...project(meter.face,0,0,0),draw:meter.draw,limit:meter.limit}
+}
 function interior(id,cols,rows,studio=false){
  const root=group(scene),g=group(root),W=cols*3+6,D=rows*2.85+5,H=8+rows*.4;
  const back=group(g,0,0,-D/2),accent=[0x19abaa,0xe65533,0xffad14,0x3fefdb][id];
@@ -663,10 +712,7 @@ const pipes=group(g,-W/2+1.43,0,-1.89);
  const points=[];for(let j=0;j<=20;j++)points.push([x*j/20,4.32-1.06*j/20-.62*Math.sin(j*PI/20),.42+1.58*j/20]);path(lamp,points,black);batch(lamp,false)
 
  }
- const sign=group(back,0,2.56,.42);sign.rotation.z=.036;
- box(sign,black,0,0,0,4.32,1.59,.18);
- for(const j of [-1,1])box(sign,accent,0,.735*j,.111,4.14,.072,.14);
- decal(sign,label(studio?'GREEN DOOR':['BASEMENT','GARAGE','WAREHOUSE','MEGA LAB'][id],['#6ffde4','#ff8963','#ffda31','#acfeff'][id],null,166,760),0,0,.133,4.16,1.42);
+ root.userData.meter=makeMeter(root,W,D);
  
  const fan=group(back,-W*.383,2.43,.77);
  cyl(fan,black,0,0,0,.78,.23,16,1,PI/2);
@@ -1110,7 +1156,8 @@ function pour(index){
  for(let i=0;i<12;i++){const drop=group(root);rock(drop,0x42e5ff,0,0,0,.047,.104,.046,false);batch(drop,false);drops.push(drop)}
  cans.push(a={root,can,drops})
  }
- Object.assign(a,{index,site:state.site,start:state.seconds});a.root.visible=true
+ Object.assign(a,{index,site:state.site,start:state.seconds});a.root.visible=true;
+ return ()=>{a.start=-Infinity;a.root.visible=false}
 }
 function staffView(){
  for(const a of cans){
@@ -1180,7 +1227,11 @@ function makeHarvestPass(){
 }
 function render(state,selected,t,dt,still,site){
  location(state.site%4,site);displayPiles();sun.color.set(state.co.theme?decor[state.co.theme][2]:0xffefd2);
- const id=state.site%4,slots=state.lots[state.site],d=[14.25,20.5,30,44][id]*zoom*(camera.aspect<.86?1.24:1);
+ const id=state.site%4,slots=state.lots[state.site];
+ // Leave room for the wall instrument on narrow phones and the location button on desktop.
+ const centerCase=id===0&&state.displays?.['farm'+state.site]?.hung&&state.displays['farm'+state.site].spot===1;
+ const framing=camera.aspect<.86?Math.max(1.24,(centerCase?.75:[.54,.595,.60,.50][id])/camera.aspect):1.13;
+ const d=[14.25,20.5,30,44][id]*zoom*framing;
  const pitch=[.64,.73,.84,.93][id];
  const focus=1.23+(id>0?.4:0);
  panX=T.MathUtils.clamp(panX,-site.cols*1.1,site.cols*1.1);
@@ -1232,16 +1283,18 @@ function render(state,selected,t,dt,still,site){
  }
  for(const [k,obj] of Object.entries(rooms[shellId].userData.furnish))Build.place(obj,Build.pose(k));
  Furniture.draw(scene,{box,cyl,bar,rock,batch,decal,label,shade});
+ if(!Build.active){staffView();vaultView(dt)}
+ const caseSpot=Showcase.render(scene,camera,false);
+ const meterSide=id===0&&caseSpot!==1?0:caseSpot===2?-1:1;
+ refreshMeter(rooms[shellId].userData.meter,meterSide);
+ rooms[shellId].userData.lamps.forEach((lamp,i)=>lamp.visible=caseSpot!==i*2&&meterSide!==i*2-1);
  if(Build.active){
  for(const a of workers.values())a.root.visible=false;
  renderer.render(scene,Build.preview(scene));return {visible:false,x:0,y:0}
  }
- staffView();vaultView(dt);
  if(inspect)for(const cell of cells)cell.root.visible=false;
  const mat=rooms[shellId].userData.mat,matId=Rig.get().mat;
  mat.visible=!!matId;if(matId)mat.material.color.set(mats[matId][1]);
- const caseSpot=Showcase.render(scene,camera,false);
- rooms[shellId].userData.lamps.forEach((lamp,i)=>lamp.visible=caseSpot!==i*2);
  renderer.render(scene,camera);
  if(anyReady&&!inspect&&!deposit&&!Showcase.preview())(harvestPass??=makeHarvestPass())(t);
  const cell=cells[selected];
@@ -1614,7 +1667,7 @@ function drawShop(...args){
  salesFloor??=buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,texture,shade,ink,rand,loopMesh,leaf,baggie});
  return salesFloor.draw(...args)
 }
-return {pour,drawShop,pickShop:(x,y)=>salesFloor?.pick(x,y),beginPress,pressView,pressTargets,pullPress,seedColor:id=>'#'+petals[look(id)][0].toString(16).padStart(6,'0'),skipFlight(){if(!deposit)return false;clearFlight();return true},viewDesk,onDesk,deliver,beginJob,workView,endJob,snip,turn,targets:diagnostics,init(){outside.visible=false;resize();window.addEventListener('resize',resize)},render,hit,center,hover:i=>hover=i,
+return {onMeter,meterCenter,pour,drawShop,pickShop:(x,y)=>salesFloor?.pick(x,y),beginPress,pressView,pressTargets,pullPress,seedColor:id=>'#'+petals[look(id)][0].toString(16).padStart(6,'0'),skipFlight(){if(!deposit)return false;clearFlight();return true},viewDesk,onDesk,deliver,beginJob,workView,endJob,snip,turn,targets:diagnostics,init(){outside.visible=false;resize();window.addEventListener('resize',resize)},render,hit,center,hover:i=>hover=i,
 
  pan(dx,dy){const k=zoom*[14,20,29,40][area]/viewH;panX+=dx*k;panZ+=dy*k},
  zoom:dz=>zoom=T.MathUtils.clamp(zoom+dz,.43,1.38),reset,quality:q=>{quality=q;resize()}};

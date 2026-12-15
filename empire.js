@@ -153,7 +153,7 @@ const Empire=(()=>{
  if(!planted)return;
  if(bulk===true){state.league.goldenNugs--;toast('Planted '+planted+' • 1 Golden Nug spent')}
  state.active=i;closePanel();checkGoals();
- if(!bulk&&!p.water&&!employed('waterer'))toast(Rig.rack(selected)?'Fill the tank':'Tap the plant to water')
+ if(!bulk&&!p.water&&!employed('waterer'))toast(Rig.rack(selected)?'Fill the tank':needsHold(p)?'Hold the plant to water':'Tap the plant to water')
  }
  function plot(){
  const r=Rig.get(),room=Rig.fitted(r)<Rig.coverage(r);
@@ -173,6 +173,7 @@ const Empire=(()=>{
  const loose=stashLedger().roomLoose;
  return spread(siteName(state.site),Rig.fitted(r)+' pots')+switchRoom()+
  '<p>Tap a pot here to tend it. + Plant • ! Water • ✓ Trim</p>'+Rig.grid(true)+
+ (!state.items.tapWater&&playerLevel()>=upgrades.tapWater[3]?row('Tap watering available','Switch from holding to tapping • '+fmt(upgrades.tapWater[2]),btn('Gear','shopgear')):'')+
  row('Plant one',free+' empty pots • '+state.supply.water+' water in storage',btn('Plant','plantone',!free))+
  row('Plant All • 1 Golden Nug',nugBalance()+' • One use in this room',canSpendNug()?btn('Choose seeds','fill',free<2):btn('Earn Golden Nugs','league'))+
  row('Ready to trim',lot.filter(p=>p.progress>=1).length+' mature plants',btn('Trim','nexttrim',!lot.some(p=>p.progress>=1)))+
@@ -226,16 +227,23 @@ const Empire=(()=>{
  return h+btn('District map','go-cartel',false,'wide')
  }
  const tier=id=>state.items[id]?state.supply.tiers[id]||1:0;
- const interval=id=>[Infinity,26,14,6,2][tier(id)];
+ const shifts=[Infinity,26,14,6,2];
+ const interval=id=>shifts[tier(id)];
+ function promotion(id){
+ const t=tier(id);
+ if(!employees.includes(id)||t>=4||id==='shop'&&!street())return null;
+ const level=upgrades[id][3]+[0,12,38,78][t],cost=upgrades[id][2]*[1,20,500,15000][t];
+ return {level,cost,ready:playerLevel()>=level&&state.cash>=cost}
+ }
  const shift=id=>Math.floor(state.seconds/interval(id))>Math.floor(previous/interval(id));
  let previous=0,jobs=[];
  function crew(){
  let h=spread('Team',fmt(state.cash));
- for(const id of employees){
+ for(const id of [...employees].sort((a,b)=>upgrades[a][3]-upgrades[b][3])){
  if(id==='shop'&&!street())continue;
- const t=tier(id),[name,desc,base]=upgrades[id],cost=base*[1,6,55,1200][t],lv=[2,8,20,45][t];
- h+=row(name+' • '+t+' / 4',desc+' '+(t?'One job every '+interval(id)+'s.':'Starts at one job every 26s.'),t?btn(state[id]?'On':'Off','toggle-'+id):'');
- if(t<4)h+=row(t?'Upgrade • '+[26,14,6,2][t]+'s':'Hire',t===1&&id==='crew'?'Adds automatic replanting.':'Requires level '+lv,btn(fmt(cost),'promote-'+id,playerLevel()<lv||state.cash<cost))
+ const t=tier(id),[name,desc]=upgrades[id],next=promotion(id);
+ h+=row(name+' • '+t+' / 4',desc+(t?' Every '+interval(id)+'s.':''),t?btn(state[id]?'On':'Off','toggle-'+id):'');
+ if(next)h+=row((t?'Upgrade':'Hire')+' • Level '+next.level,'Every '+shifts[t+1]+'s'+(t===1&&id==='crew'?' • Adds automatic replanting':''),btn(fmt(next.cost),'promote-'+id,!next.ready))
  }
  return h+'<p>Each worker serves one plot at a time across all properties. Keep seeds and water in stock. At rank 2 the trimmer also replants harvested plots.</p>'
  }
@@ -276,8 +284,9 @@ const Empire=(()=>{
  case 'dual':if(canExpand()&&purchase(licenseCost)){state.dual=true;state.legal.license=true;if(!state.legal.branches[0])openStore(0);setupRooms();refresh();sound('win');burst(24,true)}break;
  case 'city':if(n<=state.district){openPanel('places');city=n;drawPanel()}break;
  case 'promote':{
- const t=tier(id);if(!employees.includes(id)||t>=4||playerLevel()<[2,8,20,45][t]||!purchase(upgrades[id][2]*[1,6,55,1200][t]))break;
- u.tiers[id]=t+1;state.items[id]=state[id]=true;break
+ const next=promotion(id);if(!next?.ready||!purchase(next.cost))break;
+ u.tiers[id]=tier(id)+1;state.items[id]=state[id]=true;
+ toast(upgrades[id][0]+' • Every '+interval(id)+'s');break
  }
  case 'mix':{
  const i=mixIndex(parentA,parentB);

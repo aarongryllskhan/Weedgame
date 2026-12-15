@@ -42,9 +42,11 @@ const assert=require('node:assert/strict');
  await cmd('tab-1');await shot('phone-gear');
  await p.evaluate(()=>{state.cash=5000;command('press')});
  assert.equal(await p.evaluate(()=>pressSize()),1);
- await p.evaluate(()=>{state.co.xp=18;state.cash=119;command('press')});
+ await p.evaluate(()=>{state.co.xp=71;command('press')});
  assert.equal(await p.evaluate(()=>pressSize()),1);
- await p.evaluate(()=>{state.cash=120;drawPanel()});await cmd('press');
+ await p.evaluate(()=>{state.co.xp=72;state.cash=249;command('press')});
+ assert.equal(await p.evaluate(()=>pressSize()),1);
+ await p.evaluate(()=>{state.cash=250;drawPanel()});await cmd('press');
  assert.deepEqual(await p.evaluate(()=>[state.cash,pressSize()]),[0,2]);
  await tap('#close');await p.reload();await ready();
  assert.equal(await p.evaluate(()=>pressSize()),2);
@@ -153,6 +155,81 @@ const assert=require('node:assert/strict');
  assert.ok(await p.evaluate(()=>Yard.targets().some(pt=>pt[2])));
  await tap('#leave');
  console.log('Golden Nugs, claim limits, cancelled and paid Plant All, and free single planting passed');
+ await p.evaluate(()=>command('erase'));
+ await tap('#continue');await tap('#continue');
+ const hold=async (selector,ms)=>{
+ const {x,y,width,height}=await p.locator(selector).boundingBox();
+ await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+width/2,y:y+height/2,id:1}]});
+ await p.waitForTimeout(ms);
+ await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+ };
+ await hold('#marker',300);
+ assert.deepEqual(await p.evaluate(()=>[state.supply.water,state.watered,slots()[selected].water]),[6,0,false]);
+ await hold('#continue',1150);
+ await shot('phone-first-growth');
+ assert.deepEqual(await p.evaluate(()=>[state.tour,state.watered,state.supply.water,Bench.active]),[2,1,5,false]);
+ await p.reload();await ready();
+ await p.waitForFunction(()=>state.tour===3&&!$('continue').disabled);
+ assert.equal(await p.locator('#continue').textContent(),'Trim');
+ await tap('#skip');
+ await p.evaluate(()=>{selected=6;slots()[6]=slot(0);state.co.xp=18;update()});
+ await tap('#action');await shot('phone-hold');
+ assert.equal(await p.evaluate(()=>state.watered),1);
+ await hold('#action',1150);
+ assert.deepEqual(await p.evaluate(()=>[modal,state.watered,state.supply.water,cycleTime(slots()[6])]),['',2,4,180]);
+ await p.evaluate(()=>{slots()[6]=slot(0);state.co.xp=72;state.cash=5000;update()});await tap('#marker');
+ assert.equal(await p.evaluate(()=>state.watered),2);
+ await tap('[data-open="shop"]');await cmd('tab-1');
+ const kit=p.locator('[data-cmd="buy-tapWater"]');
+ await p.evaluate(()=>{state.co.xp=881;command('buy-tapWater');drawPanel()});
+ assert.ok(await kit.isDisabled());
+ assert.deepEqual(await p.evaluate(()=>[!!state.items.tapWater,state.cash]),[false,5000]);
+ await p.evaluate(()=>{state.co.xp=882;state.cash=2499;command('buy-tapWater');drawPanel()});
+ assert.ok(await kit.isDisabled());
+ await tap('#close');await tap('#marker');
+ assert.deepEqual(await p.evaluate(()=>[playerLevel(),state.watered,state.cash]),[8,2,2499]);
+ await p.evaluate(()=>{state.cash=5000;state.co.xp=180000;update()});await tap('#marker');
+ assert.equal(await p.evaluate(()=>state.watered),2);
+ await p.evaluate(()=>{state.co.xp=882;update()});
+ await tap('[data-open="work"]');await cmd('shopgear');await shot('phone-tap-upgrade');
+ await cmd('buy-tapWater');
+ await p.waitForFunction(()=>state.items.tapWater&&document.querySelector('[data-cmd="buy-tapWater"]').disabled);
+ assert.equal(await kit.textContent(),'Owned');
+ await p.evaluate(()=>command('buy-tapWater'));
+ assert.deepEqual(await p.evaluate(()=>[state.items.tapWater,state.cash,state.supply.water]),[true,2500,4]);
+ await tap('#close');await p.reload();await ready();
+ await tap('#marker');
+ assert.deepEqual(await p.evaluate(()=>[state.watered,state.supply.water,slots()[6].water]),[3,3,true]);
+ console.log('Touch hold, cancellation, starter reload and paid level 8 tap watering passed');
+ // Check the underlying purchase paths even if a locked button cannot be pressed.
+ await p.evaluate(()=>{
+ const level=n=>state.co.xp=18*(n-1)**2;
+ const test=(cmd,lv,cost,owned)=>{
+ level(lv);state.co.xp--;state.cash=cost;command(cmd);
+ if(owned()||state.cash!==cost)throw Error(cmd+' early at '+playerLevel());
+ level(lv);state.cash=cost-1;command(cmd);
+ if(owned()||state.cash!==cost-1)throw Error(cmd+' underpaid at '+lv);
+ state.cash=cost;command(cmd);
+ if(!owned()||state.cash!==0)throw Error(cmd+' failed at '+lv)
+ };
+ for(const [id,lv,cost] of [['stash',2,320],['radio',4,650],['speed',12,8500],['yield',18,32000]])
+ test('buy-'+id,lv,cost,()=>state.items[id]);
+ for(const [size,lv,cost] of [[2,3,250],[4,7,1600],[8,16,35000],[16,36,850000],[32,75,24000000]])
+ test('press',lv,cost,()=>pressSize()===size);
+ for(const [id,lv,cost] of [['packer',10,5000],['waterer',14,12000],['crew',19,28000],['shop',23,55000]]){
+ for(let t=0;t<4;t++)test('promote-'+id,lv+[0,12,38,78][t],cost*[1,20,500,15000][t],()=>Empire.tier(id)===t+1)
+ }
+ for(let t=0;t<4;t++){
+ const lv=[22,37,62,97][t],cost=8500*[1,10,150,4000][t];
+ test('spare-0',lv,cost,()=>state.co.spares[0]===1);
+ state.cash=cost;command('spare-0');command('merge-0');
+ if(tier(0)!==t+1)throw Error('Missing speed tier '+(t+1))
+ }
+ level(2);save()
+ });
+ await p.reload();await ready();
+ assert.deepEqual(await p.evaluate(()=>[pressSize(),tier(0),Empire.tier('waterer'),state.items.tapWater]),[32,4,4,true]);
+ console.log('Press, gear, spare parts and all four staff ranks passed level, price and ownership checks');
  assert.deepEqual(errors,[]);
  console.log('Phone HUD, filter colours, press and licence gates, saves, foil and all 30 prints passed',result[2])
  }finally{await browser.close()}
