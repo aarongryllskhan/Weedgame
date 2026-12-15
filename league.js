@@ -25,6 +25,7 @@ function calendar(){
  const daily=[0,1,2].map((k)=>make(pool[(day*3+k)%pool.length],1+Math.min(2,Math.floor(week/4)),2));
  if(l.week!==week){
  const task=pool[[1,0,2,4,3,5,6][week%7]];
+ l.fullDays=0;l.nugClaimed=false;
  l.weekly=make(task,6+Math.min(12,week),10);
  if(Math.floor(week/13)>Math.floor(l.week/13)){
  if(l.week>=0)l.trophies.push(l.seasonStars);
@@ -42,7 +43,8 @@ function claimJob(i){
  const job=allJobs()[i],l=state.league;
  if(!job||job.claimed||progressOf(job)<job.n)return;
  job.claimed=true;l.stars+=job.prize;l.total+=job.prize;l.seasonStars+=job.prize;
- if(i===3||l.contracts.every(j=>j.claimed)){l.goldenNugs++;toast('+1 Golden Nug')}
+ if(i<3&&l.contracts.every(j=>j.claimed))l.fullDays=(l.fullDays||0)+1;
+ if(l.weekly.claimed&&l.fullDays>=5&&!l.nugClaimed){l.nugClaimed=true;l.goldenNugs++;toast('+1 Golden Nug')}
  l.tickets+=i===3?3:1;burst(24,true);sound('win')
 }
 function labUpgrade(i){
@@ -62,7 +64,7 @@ function useTicket(k){
 }
 function boostOptions(){
  let html=spread('Power-ups',state.league.tickets+' tickets');
- html+=row('Plant All • 1 Golden Nug',nugBalance()+' • Fill this room once with one variety.',btn('Grow','work'));
+ html+=row('Plant All • 1 Golden Nug',nugBalance()+' • Fill this room once with one variety.',btn('Tasks','work'));
  html+='<p>Earn tickets from contracts or every six hands-on tasks. Use one ticket or finish an optional video. The timer runs while you’re away.</p>';
  for(const [k,name,description] of [['speed','Time warp','2× growth for 10 minutes'],['double','Bumper crop','2× yield on harvests for 5 minutes']]){
  const on=boosted(k);
@@ -85,15 +87,10 @@ function leaguePanel(){
  const k=l.levels[i],cost=2*(1+k);
  html+=row(title+' • '+k+'/12',sub,btn(k===12?'Max':'★ '+cost,'lab-'+i,k===12||l.stars<cost))
  });
- html+='<h3>Strain mastery</h3><p>Every new rank adds 5% to that strain’s price.</p>';
- strains.forEach((s,i)=>{
- if(!state.owned[i])return;
- const rank=mastery(i);
- html+=row(s.name+' • Rank '+rank,l.mastery[i]+' harvests',rank===10?'Max':'Next at '+milestones[rank])
- });
+ html+=row('Strain badges',badgeCount()+' earned • One per trim up to level 5',btn('View','go-book'));
  return html
  }
- html+=row('Premium • '+nugBalance(),'Claim all three daily jobs for 1 Golden Nug. Claim the weekly contract for another.',btn('Boosts','tab-2'));
+ html+=row('Premium • '+nugBalance(),'Earn 1 per week. Claim all three jobs on 5 different days and claim the weekly contract. '+(l.nugClaimed?'Earned this week!':(l.fullDays||0)+' / 5 days • Weekly '+(l.weekly.claimed?'claimed':'pending')),btn('Boosts','tab-2'));
  html+='<p>Daily jobs refresh at midnight UTC. Claim stars for the lab and a boost ticket for each job. Weekly jobs pay three tickets.</p>';
  allJobs().forEach((j,i)=>{
  if(i===3)html+='<h3>Weekly contract • '+(7-l.day%7)+' days left</h3>';
@@ -104,8 +101,31 @@ function leaguePanel(){
  l.trophies.forEach((score,i)=>html+=row('Season '+(i+1),'Final score','★ '+score));
  return html
 }
-const milestones=[5,20,75,200,500,1500,5000,15000,40000,100000];
-function mastery(i){return milestones.filter(n=>state.league.mastery[i]>=n).length}
+const medals=['First cut','Bronze','Silver','Gold','Diamond'];
+const mastery=i=>Math.min(5,state.league.mastery[i]||0);
+const badgeCount=()=>state.league.mastery.reduce((n,v)=>n+Math.min(5,v||0),0);
+const priceRanks=i=>Math.max(mastery(i),state.league.legacyPrice?.[i]||0);
+function trimRank(i){
+ const l=state.league;
+ l.mastery[i]=(l.mastery[i]||0)+1;
+ if(l.mastery[i]>5||document.hidden||simulatingAway)return;
+ const n=mastery(i);
+ toast(strains[i].name+' • Lv '+n+' • '+medals[n-1]);
+ if(n===5)burst(18,true)
+}
+function strainBadges(i,compact=false){
+ const rank=mastery(i);
+ const badges=medals.map((name,k)=>{
+ const c=['#97ed76','#f39750','#b9d6ff','#ffda39','#65fcfc'][k];
+ return '<svg viewBox="0 0 48 55" class="'+(rank>k?'earned':'unearned')+'" role="img" aria-label="'+name+(rank>k?' earned':' locked')+'">'+
+ '<title>'+name+' • '+(k+1)+' trims</title><g stroke="#120e20" stroke-width="2.5" stroke-linejoin="round">'+
+ '<path fill="#bb476d" d="M13 26 6 52l10-5 5 5 4-22 4 22 5-5 9 5-8-26z"/>'+
+ '<path fill="'+c+'" d="m24 1 7 5 9 1 1 8 5 7-5 7-1 8-9 1-7 6-7-6-9-1-1-8-5-7 5-7 1-8 9-1z"/>'+
+ '<circle cx="24" cy="22" r="14" fill="#36243f"/><path stroke="#fff" stroke-width="2" fill="none" d="M10 15l1-5 6-1"/></g>'+
+ '<text x="24" y="30" text-anchor="middle" fill="'+c+'" style="font:22px Bangers">'+(k+1)+'</text></svg>'
+ }).join('');
+ return '<div class="medals'+(compact?' compact':'')+'">'+badges+'</div>'
+}
 function feed(all){
  const batch=all?slots():[slots()[selected]];
  let n=0;

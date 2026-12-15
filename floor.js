@@ -34,7 +34,17 @@ const fittings=[
  ['East wing',15000,'Widen the store and install a second eight-slot display.'],['Flagship annex',650000,'Double floor extension • eight more spaces.'],
  ['Neon rails',380,'Turquoise and pink wall lighting.'],['Tour posters',630,'Limited edition prints above the shelves.'],['Festival lights',1850,'A canopy of coloured bulbs.'],['Hi-fi stacks',4600,'Two gold-coned vintage speakers.']
 ];
+for(let i=0;i<6;i++)fittings.push([(i%2?'Right':'Left')+' section '+(1+(i>>1)),[2500,9500,40000][i>>1],'7 × 3 floor tiles • +30 back room spaces']);
 const Floor=(()=>{
+ const depth=(f,side)=>[15,17,19].filter(i=>f.kit[i+side]).length;
+ function expand(f){
+ let h=spread(titleOf(f),fmt(state.cash))+'<p>Preview a section, then buy it to add 7 × 3 tiles and 30 back room spaces. Place furniture with Build.</p><div class="floorPlan"><b>Original shop</b>';
+ for(let n=15;n<=20;n++){
+ const [name,cost]=fittings[n],locked=n>=17&&!f.kit[n-2];
+ h+=btn(name+'<small>'+(f.kit[n]?'Owned':locked?'Buy above first':'Preview '+fmt(cost))+'</small>','flbuy-'+n,locked||f.kit[n],f.kit[n]?'built':'')
+ }
+ return h+'</div>'+btn('Fittings','go-fldesign',false,'wide')
+ }
  let active=-1,follow=0,unseen=0,away=false,draft=-1;
  const fresh=id=>({id,open:false,next:0,seq:0,stock:[],guests:[],kit:[],theme:0,runner:null,feature:null,
   visits:regulars.map(()=>0),sales:0,revenue:0,miss:0,lost:0,receipts:[],history:[],rush:null,report:null,trip:null,
@@ -101,7 +111,7 @@ const Floor=(()=>{
  }
  function pick(f,g){
  const fav=finch+regulars[g.who][3];
- const sorted=f.stock.map((p,i)=>({p,i,money:price(f,p)})).sort((a,b)=>a.money-b.money);
+ const sorted=f.stock.map((p,i)=>({p,i,money:price(f,p)})).filter(({p})=>!wantsVariety('s'+g.who,p.id)).sort((a,b)=>a.money-b.money);
  if(!sorted.length)return;
  const best=sorted[0].money;
  let winner;
@@ -129,7 +139,7 @@ const Floor=(()=>{
  const b=state.legal.branches[f.id-1];
  b.orders++;b.sales+=total;state.legal.rep++;state.legal.revenue+=total
  }
- state.sold++;state.co.rep++;state.co.xp+=8;Records.sale(total,!!f.id);add(total);
+ recordStrain(p.id,1,'s'+who);state.sold++;state.co.rep++;state.co.xp+=8;Records.sale(total,!!f.id);add(total);
  const sale={at,who,lane,total,id:p.id,no:p.no,why:g.why};
  f.receipts.unshift(sale);f.receipts.length=Math.min(12,f.receipts.length);
  remember(f,g,Workshop.titleFor(p.id)+' • '+fmt(total)+' • '+g.why);
@@ -182,7 +192,7 @@ const Floor=(()=>{
  f.stock.splice(i,1);g.pack=p;g.why=why;g.price=Math.round(money*(bonus?1.25:1));
  g.lane=f.kit[3]&&lanes[1].length<lanes[0].length?1:0;
  g.phase='line';g.since=at;g.position=lanes[g.lane].length
- }else if(age>=6)leave(f,g,'Empty shelf',at)
+ }else if(age>=6)leave(f,g,f.stock.length?'Wants more variety':'Empty shelf',at)
  }else if(g.phase==='line'){
  const before=lanes[g.lane].length;
  if(age>=2.5&&!before){g.phase='ready';g.since=at;if(active===f.id&&!away)sound('click')}
@@ -316,8 +326,8 @@ const Floor=(()=>{
  }
  function design(f){
  let h=spread('Make it yours',fmt(state.cash))+'<p>Fittings belong to '+titleOf(f)+'. Collect sales here or spend your shared cash. A second lane needs both a till and a cashier.</p>';
- h+=btn('Build • Move and place furniture','build',false,'wide')+Showcase.link();
- fittings.forEach(([name,cost,desc],i)=>{
+ h+=btn('Expand shop • '+(depth(f,0)+depth(f,1))+' / 6','go-flexpand',false,'wide')+btn('Build • Move and place furniture','build',false,'wide')+Showcase.link();
+ fittings.slice(0,15).forEach(([name,cost,desc],i)=>{
  const style=i>=5&&i<=7||i>=11,needs=i===3&&!f.kit[2]||i===8&&!f.kit[0]||i>=9&&i<=10&&!f.kit[i-1];
  h+=row(name,desc,btn(f.kit[i]?style?(i>=11?!f.hiddenDecor?.[i]:f.theme===i)?'Remove':'Apply':'Installed':needs?i===3?'Till first':i===10?'Wing first':'Rack first':'View '+fmt(cost),'flbuy-'+i,!!(f.kit[i]&&!style||needs)))
  });
@@ -339,13 +349,13 @@ const Floor=(()=>{
  for(const r of f.receipts)h+=row('#'+r.no+' • '+regulars[r.who][0]+' • '+Workshop.titleFor(r.id),(r.lane?'Nia':'Jo')+' • '+r.why+' • Day '+(1+Math.floor(r.at/90)),fmt(r.total));
  return h
  }
- const panels={flstock:['Stock the shop',()=>inventory(current())],fldesign:['Fittings',()=>design(current())],flbook:['Journal',()=>ledger(current())]};
+ const panels={flexpand:['Expand shop',()=>expand(current())],flstock:['Stock the shop',()=>inventory(current())],fldesign:['Fittings',()=>design(current())],flbook:['Journal',()=>ledger(current())]};
  function command(what,n){
  if(what==='flvisit'){show(n);return}
  const f=current();if(!f)return;
  switch(what){
  case 'flbuy':{
- const item=fittings[n];if(!item||n===3&&!f.kit[2]||n===8&&!f.kit[0]||n>=9&&n<=10&&!f.kit[n-1])return;
+ const item=fittings[n];if(!item||n>=15&&(f.kit[n]||n>=17&&!f.kit[n-2])||n===3&&!f.kit[2]||n===8&&!f.kit[0]||n>=9&&n<=10&&!f.kit[n-1])return;
  if(n===14&&f.layout?.items.some(p=>!p.stored&&Math.abs(p.x)>4.6&&Math.abs(p.z-1.94)<1.25)){toast('Move furniture away from the speakers first');return}
  if(!f.kit[n]&&draft!==n){draft=n;follow=0;closePanel();hud();return}
  if(!f.kit[n]&&!purchase(item[1]))return;
@@ -386,7 +396,7 @@ const Floor=(()=>{
  if(el.dataset.notice==='empty'&&active===+id)openPanel('flstock')
  };
  $('floorBack').onclick=hide;
- $('fitCancel').onclick=()=>{draft=-1;hud();openPanel('fldesign')};
+ $('fitCancel').onclick=()=>{const section=draft>=15;draft=-1;hud();openPanel(section?'flexpand':'fldesign')};
  $('fitCommit').onclick=()=>{if(draft>=0)command('flbuy',draft)};
  $('door').onclick=()=>{const f=current();if(!f.rush){if(f.open)f.open=false;else start(f,false)}sound('click');hud();save()};
  $('rush').onclick=()=>{start(current(),true);sound('win');hud();save()};
@@ -411,7 +421,7 @@ const Floor=(()=>{
  let f=current();
  if(f.hiddenDecor)f={...f,kit:f.kit.map((v,i)=>v&&!f.hiddenDecor[i])};
  if(draft>=0){
- f={...f,kit:f.kit.slice()};f.kit[draft]=true;
+ f={...f,previewSection:draft,kit:f.kit.slice()};f.kit[draft]=true;
  if(draft>=5&&draft<=7)f.theme=draft
  }
  const points=Yard.drawShop(f,titleOf(f),follow,dt);
@@ -429,8 +439,8 @@ const Floor=(()=>{
  else{
  away=false;
  const sales=Object.values(state.floorData).reduce((a,f)=>a+f.sales,0)-unseen;
- if(sales)toast('While away • '+sales+' shop sales')
+ return sales
  }
  }
- return {count,baseSize,size,get index(){return Math.max(0,active)},setup,show,hide,command,hud,bind,tap,render,panels,tick,inStore,recap,get active(){return active>=0}}
+ return {depth,count,baseSize,size,get index(){return Math.max(0,active)},setup,show,hide,command,hud,bind,tap,render,panels,tick,inStore,recap,get active(){return active>=0}}
 })();

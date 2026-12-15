@@ -3,6 +3,8 @@ const Bench=(()=>{
 const canvas=document.getElementById('yard');
 let mode='',target,n,points,done,finish,down=false,x,y,startX,startY,last,time,frameId,pointerId,initial,value;
 let gesture='',packed,load;
+const fingers=new Map();
+canvas.addEventListener('contextmenu',e=>{if(mode==='trim')e.preventDefault()});
 function progress(f,line){
  $('jobMeter').style.width=Math.min(100,100*f)+'%';put('jobCount',line)
 }
@@ -47,7 +49,7 @@ function pointer(e){
  const dx=x-startX,dy=y-startY;
  if(Math.hypot(dx,dy)<8)return;
  // Lock the gesture before testing the rest of the stroke for cuts.
- gesture=Math.abs(dx)>Math.abs(dy)&&!Yard.onBud(startX,startY)?'turn':'cut';
+ gesture='cut';
  fromX=startX;fromY=startY
  }
  if(gesture==='turn')Yard.turn(12*(x-fromX)/Math.min(innerWidth,innerHeight));
@@ -59,15 +61,30 @@ for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lost
  canvas.addEventListener(type,e=>{
  if(!mode)return;
  e.stopImmediatePropagation();
+ if(mode==='trim'&&e.pointerType==='touch'){
+ if(type==='pointerdown'&&!finish){
+ canvas.setPointerCapture(e.pointerId);
+ fingers.set(e.pointerId,e.clientX);
+ if(fingers.size>1){gesture='turn';down=true;return}
+ }else if(fingers.has(e.pointerId)){
+ const dx=e.clientX-fingers.get(e.pointerId);
+ if(type==='pointermove')fingers.set(e.pointerId,e.clientX);
+ else fingers.delete(e.pointerId);
+ if(gesture==='turn'){
+ if(type==='pointermove'&&fingers.size===2)Yard.turn(12*dx/Math.min(innerWidth,innerHeight));
+ down=fingers.size>0;return
+ }
+ }
+ }
  if(type==='pointerdown'){
- if(down||finish)return;
+ if(down||finish||e.button!==0&&!(mode==='trim'&&e.button===2))return;
  if(mode==='bag'){
  const [[u,v]]=Yard.pressTargets();
  if(Math.hypot(e.clientX-u,e.clientY-v)>Math.max(42,Math.min(innerWidth,innerHeight)*.095))return;
  initial=value
  }
  canvas.setPointerCapture(e.pointerId);pointerId=e.pointerId;
- x=startX=e.clientX;y=startY=e.clientY;down=true;gesture=''
+ x=startX=e.clientX;y=startY=e.clientY;down=true;gesture=e.button===2?'turn':''
  }else if(type==='pointermove')pointer(e);
  else if(pointerId===e.pointerId){
  if(type==='pointerup')pointer(e);
@@ -95,13 +112,13 @@ function open(kind,p,num,cb){
  else points=Yard.beginJob(kind,selected,n);
  const [title,msg]={
  water:['Water the plant','Hold on the plant or the soil at its base to pour.'],
- trim:['Trim the buds','Swipe down through buds to cut. Drag leaves sideways to turn.'],
+ trim:['Trim the buds','Swipe buds to cut. Right-drag to turn, or hold one finger and swipe with another.'],
  bag:['Packing press']
  }[mode];
  put('jobTitle',title);if(msg)put('instruction',msg);$('station').hidden=false;
  last=performance.now();frameId=requestAnimationFrame(frame)
 }
-function close(){Yard.endJob();mode='';target=null;down=false;$('station').hidden=true;cancelAnimationFrame(frameId)}
+function close(){fingers.clear();Yard.endJob();mode='';target=null;down=false;$('station').hidden=true;cancelAnimationFrame(frameId)}
 document.getElementById('spinLeft').onclick=()=>Yard.turn(-1);
 document.getElementById('spinRight').onclick=()=>Yard.turn(1);
 return {open,close,get target(){return target},get active(){return !!mode},get packing(){return mode==='bag'}};

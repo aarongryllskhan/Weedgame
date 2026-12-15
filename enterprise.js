@@ -126,7 +126,7 @@ function hq(){
  h+=item('Prestige','Permanent sales bonus • Level 150','go-prestige','crown')
  }else{
  h+=item('Trading cards',Object.keys(s.cards.owned).length+' / 30 • View album or open boosters','go-cards','crown');
- h+=item('Seed collection','Browse your strains and mastery','go-book','leaf');
+ h+=item('Strain badges',badgeCount()+' earned • Seed collection','go-book','leaf');
  h+=item('Genetics',l<8?'Unlock mixing at level 8':'Combine two varieties to find new strains','go-genes','gear');
  h+=item('Achievements','Collect milestone rewards','go-badges','target');
  h+=item('Rivals','Compare your business with competitors','go-rivals','cash');
@@ -140,10 +140,11 @@ function genes(){return Empire.genes()}
 function book(){
  const ids=strains.flatMap((s,i)=>state.owned[i]&&(category===-1||s.rarity===category)?[i]:[]);
  const pages=Math.max(1,Math.ceil(ids.length/8));page=Math.min(page,pages-1);
- let html=spread('Seed cards',discovered()+' / '+Empire.count)+'<div class="filters">'+['All',...rarities].map((name,i)=>filterButton(name,'filter-'+i,category===i-1)).join('')+'</div>';
+ let html=spread('Strain badges',badgeCount()+' earned')+'<p>Each completed harvest earns a badge and adds 5% to that strain’s price, up to level 5. Crew trims count too.</p><div class="filters">'+['All',...rarities].map((name,i)=>filterButton(name,'filter-'+i,category===i-1)).join('')+'</div>';
  for(const i of ids.slice(page*8,page*8+8)){
  const v=strains[i];
- html+=row(seedTitle(i)+' • '+rarities[v.rarity],clockLabel(duration(i))+' • '+fmt(rate(i))+' each • mastery '+mastery(i),btn('Shop','go-shop'))
+ const rank=mastery(i);
+ html+=row(seedTitle(i)+' • Lv '+rank+'/5', (medals[rank-1]||'Awaiting first trim')+' • '+state.league.mastery[i]+' harvests • +'+5*priceRanks(i)+'%'+strainBadges(i),btn('Shop','go-shop'))
  }
  if(!ids.length)html+='<p>No discoveries in this tier yet.</p>';
  if(pages>1)html+='<div class="tabs">'+btn('Prev','prevpage',!page)+(page+1)+' / '+pages+btn('Next','nextpage',page+1>=pages)+'</div>';
@@ -238,7 +239,7 @@ function doPrestige(){
  function progressOfOld(job){return Math.min(job.n,(old[job.id]??old.league[job.id])-job.start)}
  selected=6;Yard.reset();closePanel();burst(50,true)
 }
-const enterprisePanels={hq:['Business',hq],genes:['Genetics',genes],book:['Collection',book],orders:['Orders',orders],studio:['Processing',studio],research:['Research',researchTree],gear:['Merge gear',gearPage],staff:['Employees',team],decor:['Decor',decorations],badges:['Awards',awards],rivals:['Rivals',rankings],prestige:['Prestige',prestigePage],confirm:['New dynasty',()=>'<p>Reset the business and take the permanent sales bonus? This cannot be undone.</p>'+link('Keep playing','hq')+btn('Confirm prestige','restart',false,'danger')]};
+const enterprisePanels={hq:['Business',hq],genes:['Genetics',genes],book:['Seed collection',book],orders:['Orders',orders],studio:['Processing',studio],research:['Research',researchTree],gear:['Merge gear',gearPage],staff:['Employees',team],decor:['Decor',decorations],badges:['Awards',awards],rivals:['Rivals',rankings],prestige:['Prestige',prestigePage],confirm:['New dynasty',()=>'<p>Reset the business and take the permanent sales bonus? This cannot be undone.</p>'+link('Keep playing','hq')+btn('Confirm prestige','restart',false,'danger')]};
 
 function businessAction(what,id,n){
  if(what==='go'&&id==='floor'){Floor.show();return}
@@ -258,7 +259,7 @@ function businessAction(what,id,n){
  case 'order':{
  const req=request(n);
  if(state.stock[req.seed]<req.n||req.vip&&brand()<2)return;
- state.stock[req.seed]-=req.n;state.sold+=req.n;c.orders++;c.rep+=4;c.xp+=24;Records.sale(req.price);add(req.price);
+ recordStrain(req.seed,req.n);state.stock[req.seed]-=req.n;state.sold+=req.n;c.orders++;c.rep+=4;c.xp+=24;Records.sale(req.price);add(req.price);
  cashPending+=req.price;sound('money');break
  }
  case 'tech':{

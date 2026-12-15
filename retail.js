@@ -23,7 +23,7 @@ function openStore(i){
 }
 let source=0,branch=0,product=0,shipmentSize=1,shippingNote='';
 function inbound(i){return state.legal.shipments.reduce((n,b)=>n+(b.dest===i?b.n:0),0)}
-function space(i){return (stores[i].limit+(state.floorData[i+1]?.kit[9]?200:0)+(state.floorData[i+1]?.kit[10]?800:0))-sumStock(state.legal.branches[i].stock)-inbound(i)-Floor.inStore(i+1)}
+function space(i){return (stores[i].limit+30*(state.floorData[i+1]?.kit.slice(15,21).filter(Boolean).length||0)+(state.floorData[i+1]?.kit[9]?200:0)+(state.floorData[i+1]?.kit[10]?800:0))-sumStock(state.legal.branches[i].stock)-inbound(i)-Floor.inStore(i+1)}
 function maxSend(){
  if(!state.legal.branches[branch])return 0;
  return Math.min(state.legal.farms[source]?.[product]?.n??0,space(branch))
@@ -40,7 +40,7 @@ function sendStock(){
 function unitRetail(i,id,q){
  // Each shop has a fixed specialty, displayed before the player commits stock.
  const specialty=id%stores.length===i?1.5:1;
- return strains[id].value*stores[i].bonus*specialty*q*prestigeBonus()*(1+.05*mastery(id)+.04*state.league.levels[1])
+ return strains[id].value*stores[i].bonus*specialty*q*prestigeBonus()*(1+.05*priceRanks(id)+.04*state.league.levels[1])
 }
 function shopOffer(i,id,bulk){
  const s=state.legal.branches[i],item=s?.stock[id];
@@ -53,7 +53,7 @@ function retailSale(i,id,bulk=false,auto=false){
  const l=state.legal,s=l.branches[i],sale=shopOffer(i,id,bulk);if(!sale)return;
  const {n,amount}=sale;
  if(!takeRetail(s.stock,id,n))return;
- s.orders++;s.sales+=amount;l.revenue+=amount;l.rep+=bulk?3:1;state.sold+=n;state.co.xp+=bulk?18:8;Records.sale(amount,true);add(amount);
+ recordStrain(id,n);s.orders++;s.sales+=amount;l.revenue+=amount;l.rep+=bulk?3:1;state.sold+=n;state.co.xp+=bulk?18:8;Records.sale(amount,true);add(amount);
  if(!auto){cashPending+=amount;sound('money');shippingNote=stores[i].name+' sold '+n+' • +'+fmt(amount)}
 }
 function tickRetail(prev){

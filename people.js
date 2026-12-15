@@ -10,7 +10,11 @@ const people=[
  ['Mika','Mural artist',0,1,'That blank wall out front could use some colour.','Did you see the piece by the bridge?','I’ll paint you a crown someday.'],
  ['Duke','Local radio host',1,2,'You’re the talk of the county. Got a bag for me?','My listeners keep asking about this place.','Stay tuned, superstar.'],
  ['Lux','VIP • Film producer',3,2,'I’m putting together a wrap party. What looks special?','Word travels fast on set. I’m back.','You just made the credits.'],
- ['Rio','VIP • Touring singer',4,3,'Last night in town. I hear you have the good stuff.','One more encore. Show me your best.','I’ll put you on the poster!']
+ ['Rio','VIP • Touring singer',4,3,'Last night in town. I hear you have the good stuff.','One more encore. Show me your best.','I’ll put you on the poster!'],
+ ['Faye','Set designer',3,2,'What’s new today?','Back for something fresh.','Cheers!'],
+ ['Pip','Bike courier',0,1,'Quick stop before my next delivery.','Just passing through!','On my way!'],
+ ['Mo','Barber',2,2,'Show me the good stuff.','Fresh cut today?','See you next week!'],
+ ['Kit','Florist',1,1,'Got any fresh flowers?','Any new colours?','Beautiful!']
 ];
 function portrait(i){
  const [skin,hair,coat,style]=[
@@ -18,7 +22,9 @@ function portrait(i){
  ['#cd774a','#ebe2d1','#218798','cap'],['#9f503c','#ff5373','#3477ca','hawk'],
  ['#ffbf79','#b03129','#e7554d','bun'],['#9d5d37','#252130','#8e64dd','hat'],
  ['#ffce99','#9254e7','#37b7a5','cap'],['#7c4337','#303344','#f38431','phones'],
- ['#f6a36b','#ff5825','#28c6ac','roxy'],['#cd895a','#ece8df','#b95ee6','hat'],['#bd6d43','#fcbd2c','#37cca4','buns']][i];
+ ['#f6a36b','#ff5825','#28c6ac','roxy'],['#cd895a','#ece8df','#b95ee6','hat'],['#bd6d43','#fcbd2c','#37cca4','buns'],
+ ['#d78953','#69e6fa','#e77580','bun'],['#8f4830','#fbe444','#6e50cf','cap'],
+ ['#ffac71','#772447','#31b5ac','hawk'],['#c27a46','#fc83c9','#71bb32','hat']][i];
  const beard=[0,2,5,7].includes(i),glasses=[0,1,5,7,9,10].includes(i);
  const hairdo={
  roxy:'<path d="M51 115L18 135 30 96 12 100 28 72 15 71 39 42Q62 5 114 26L106 9Q166 2 171 46L188 69 166 70 181 104 158 92 163 140 131 120Z"/><path fill="#ffcd2e" d="M36 70L32 42 61 49 75 22 84 46 111 25 128 50 156 48 158 67Z"/>',

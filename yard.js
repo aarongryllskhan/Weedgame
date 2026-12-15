@@ -718,14 +718,14 @@ const bareSocket=texture(256,216,(c,w,h)=>{
 let hardware;
 function toolsAt(c,i,t){
  const r=Rig.get(),rack=Rig.rack(i),equipped=Rig.installed(i)||Build.pending(i);
- const key=!equipped?'bare':(rack?i===rack.left?'left':'right':'soil')+'_'+(r.light>0)+'_'+(r.spot===i)+'_'+!!rack?.pump;
+ const key=!equipped?'bare':(rack?i===rack.left?'left':'right':'soil')+'_'+(r.light>0)+'_'+(r.uv||0)+'_'+(r.spot===i)+'_'+!!rack?.pump;
  if(c.key!==key){
  c.key=key;c.tools?.removeFromParent();c.tools=group(c.root);
  c.pad.material.map=equipped||state.tour===1?emptyTile:bareSocket;
  if(equipped){
  hardware??=new Map();
  if(!hardware.has(key)){
- const g=new T.Group(),accent=rack?0x27deeb:0xffc449;
+ const g=new T.Group(),accent=Rig.profile(r).tint;
  const w=r.light>0?2.24:1.46;
  for(const side of [-1,1]){
  bar(g,0x474256,[side*.97,.2,-.77],[side*.97,3.04,-.77],.04);
@@ -733,7 +733,8 @@ function toolsAt(c,i,t){
  }
  box(g,ink,0,3.04,-.57,w,.17,.45);
  box(g,accent,0,3.05,-.57,w-.13,.11,.46);
- box(g,0xffffb3,0,2.947,-.57,w-.14,.072,.4);
+ for(const z of [-.72,-.55,-.38])box(g,z===-.55?0xfde9ff:accent,0,2.942,z,w-.1,.069,.115);
+ for(const x of [-.39,0,.39])box(g,accent,x*w,3.044,-.328,w*.2,.06,.025);
  if(r.spot===i){
  cyl(g,ink,.84,2.8,-.41,.233,.32,8,.73,0,-.3);
  cyl(g,0xffda44,.81,2.645,-.4,.23,.06,8)
@@ -776,6 +777,11 @@ function toolsAt(c,i,t){
  return equipped
 }
 
+const uvGlow=texture(128,64,(c,w,h)=>{
+ const g=c.createRadialGradient(w/2,h/2,0,w/2,h/2,h/2);
+ g.addColorStop(0,'#fff');g.addColorStop(1,'#ffffff00');
+ c.fillStyle=g;c.scale(2,1);c.translate(-w/4,0);c.fillRect(0,0,w,h)
+});
 function makeGrid(site){
  const cells=[];
  for(let i=0;i<site.cols*site.rows;i++){
@@ -785,7 +791,14 @@ function makeGrid(site){
  const ring=decal(root,selectedTile,0,.045,0,2.9,2.64,-PI/2);
  const planterBox=planter(i,0,0,0);root.add(planterBox);planterBox.scale.set(.86,.81,.88);
  const plant=group(root,0,.69,0),spark=new T.Sprite(stars);root.add(spark);
- cells.push({root,pad,ring,planterBox,plant,spark})
+ const rail=group(root);
+ const glow=new T.Mesh(planes,new T.MeshBasicMaterial({transparent:true,opacity:.24,blending:T.AdditiveBlending,depthWrite:false,map:uvGlow}));
+ glow.scale.set(3.2,1.45,1);glow.position.set(0,2.75,-.24);root.add(glow);
+ box(rail,ink,0,.063,-.95,2.47,.096,.22);
+ box(rail,0xc55aff,0,.123,-.95,2.29,.07,.18);
+ for(const x of [-1,0,1])box(rail,0xffcaff,x*.78,.165,-.95,.62,.024,.12);
+ batch(rail,false);
+ cells.push({root,pad,ring,planterBox,plant,spark,rail,glow})
  }
  return cells
 }
@@ -832,11 +845,20 @@ function project(g,x,y,z){
  const p=new V(x,y,z);g.localToWorld(p);p.project(camera);
  return {x:(p.x+1)*viewW/2,y:(1-p.y)*viewH/2,visible:p.z<1&&p.z>0}
 }
-const ray=new T.Raycaster(),groundPlane=new T.Plane(new V(0,1,0),0);
+const soilPlane=new T.Plane(new V(0,1,0),-.68),ray=new T.Raycaster(),groundPlane=new T.Plane(new V(0,1,0),0);
 function hit(x,y,floorOnly=false){
  ray.setFromCamera(new T.Vector2(x/viewW*2-1,1-y/viewH*2),camera);
  const p=ray.ray.intersectPlane(groundPlane,new V());
  if(!p)return -1;
+ // Give the soil of a back pot priority over foliage in front of it.
+ if(!floorOnly){
+ const soil=ray.ray.intersectPlane(soilPlane,new V());
+ if(soil)for(const [i,c] of cells.entries()){
+ if(!Rig.installed(i))continue;
+ const pos=c.root.position,side=Math.abs(Math.sin(c.root.rotation.y))>.5;
+ if(Math.abs(soil.x-pos.x)<(side?.86:1.1)&&Math.abs(soil.z-pos.z)<(side?1.1:.86))return i
+ }
+ }
  for(let i=cells.length-1;i>=0;i--){
  const {root,plant}=cells[i],pos=root.position;
  if(!floorOnly&&plant.visible){
@@ -865,20 +887,23 @@ function pileMesh(parent,model,transforms){
 // Sealed edges, a clear window and a solid nug inside, shared by the desk and shops.
 const bagGlass=new T.MeshBasicMaterial({color:0xb8fcff,transparent:true,opacity:.16,depthWrite:false});
 const bagPane=new T.PlaneGeometry(.51,.55).translate(0,.354,.185);
-function baggie(stripe=0xffcd36){
+function baggie(stripe=0xffcd36,empty=false){
  const g=new T.Group();
  box(g,0x17404a,0,.36,-.14,.59,.69,.05);
  for(const side of [-1,1])box(g,0x91ddd9,.279*side,.35,0,.044,.64,.34);
  box(g,0x78acc2,0,.045,0,.61,.08,.34);
  box(g,0xc9f6ef,0,.708,0,.63,.12,.34);
  box(g,stripe,0,.68,.015,.65,.068,.36);
- rock(g,0x3e8133,0,.27,.003,.233,.19,.15,false);
- rock(g,0x93d52b,-.087,.344,.05,.14,.17,.116,false);
- rock(g,0xb1e947,.078,.287,.092,.105,.135,.08,false);
- rock(g,0x73bc33,.028,.462,.026,.123,.123,.125,false);
- for(const x of [-.116,.042,.135])rock(g,0xff9e30,x,.33+x,.154,.032,.054,.016,false);
+ if(!empty)bagFlower(g,stripe);
  for(const x of [-.212,.21])box(g,0xe1fcff,x,.47,.19,.019,.19,.012,0,0,-.27,false);
  batch(g,false);g.add(new T.Mesh(bagPane,bagGlass));return g
+}
+function bagFlower(g,color){
+ rock(g,color,0,.27,.003,.233,.19,.15,false);
+ rock(g,color,-.087,.344,.05,.14,.17,.116,false);
+ rock(g,color,.078,.287,.092,.105,.135,.08,false);
+ rock(g,color,.028,.462,.026,.123,.123,.125,false);
+ for(const x of [-.116,.042,.135])rock(g,0xff9e30,x,.33+x,.154,.032,.054,.016,false);
 }
 const deskStep=1.7;
 function stashModel(){
@@ -934,23 +959,60 @@ function stashModel(){
  for(let layer=0;layer<6;layer++)for(let row=0;row<3;row++)for(const col of [0,-1,1]){
  racks.push([deskStep+col*.479,1.235+layer*.552,.426-row*.426,rand(-.044,.044),.71,-.08])
  }
- const bags=pileMesh(root,baggie(),racks);
+ const bags=pileMesh(root,baggie(0xffcd36,true),racks);
+ const flower=new T.Group();bagFlower(flower,0xffffff);batch(flower,false);
+ const flowers=pileMesh(root,flower,racks);
  const windows=new T.InstancedMesh(bagPane,bagGlass,racks.length);
  windows.instanceMatrix=bags.instanceMatrix;windows.frustumCulled=false;root.add(windows);
- return {root,cash,buds,bags,windows,budModels,note}
+ const safes=[1,2,3].map(level=>{
+ const safe=group(root),h=1.35+level*.45,trim=level===3?0xffc438:0x7ea2bd;
+ for(const d of [-1,0,1]){
+ const x=d*deskStep;
+ box(safe,0x242437,x,1.17+h/2,-.71,1.67,h,.2);
+ for(const dir of [-1,1]){
+ box(safe,0x47506b,x+dir*.8,1.17+h/2,0,.086,h,1.48);
+ box(safe,trim,x+dir*.8,1.17+h/2,.77,.086,h,.09);
+ for(const y of [1.38,h+.94])cyl(safe,0x999eb6,x+dir*.8,y,.81,.062,.12,8,1,PI/2);
+ }
+ box(safe,0x38435e,x,1.17+h,0,1.69,.19,1.54);
+ box(safe,trim,x,1.17+h,.79,1.67,.12,.09);
+ box(safe,0x283548,x,.3,.731,1.45,.42,.064);
+ for(const dir of [-1,1])box(safe,trim,x+dir*.46,.31,.79,.42,.068,.052);
+ cyl(safe,ink,x,.3,.835,.23,.14,12,1,PI/2);
+ cyl(safe,trim,x,.3,.92,.163,.083,10,1,PI/2);
+ for(let i=0;i<3;i++)box(safe,0xe7f4ff,x,.3,.97,.033,.36,.05,0,0,i*PI/3)
+ }
+ batch(safe,false);return safe
+ });
+ return {root,cash,buds,bags,flowers,windows,budModels,note,safes}
 }
 function displayPiles(){
  if(!vault)vault=stashModel();
- const {root,cash,buds,bags,windows}=vault;
+ const {root,cash,buds,bags,flowers,windows,safes}=vault;
+ const level=state.site%4;
+ safes.forEach((s,i)=>s.visible=level===i+1);
  const scale=Build.vaultScale();
  root.visible=true;root.scale.set(scale*1.25,scale,scale*1.18);
  Build.place(root,Build.pose('vault'));
- cash.visible=buds.visible=bags.visible=windows.visible=!Build.active;
+ cash.visible=buds.visible=bags.visible=flowers.visible=windows.visible=!Build.active;
  const {roomLoose:loose,roomPacked:packed}=stashLedger();
- cash.count=Math.min(cash.instanceMatrix.count,Math.ceil(13*Math.log2(1+state.cash/400)));
- buds.count=Math.min(buds.instanceMatrix.count,loose<=32?loose:32+Math.floor(22*Math.log2(loose/32)));
- windows.count=bags.count=Math.min(bags.instanceMatrix.count,packed<=18?packed:18+Math.floor(5*Math.log2(packed/18)));
- vault.height=Math.max(1.35+Math.ceil(cash.count/9)*.153,1.48+Math.ceil(buds.count/16)*.23,1.31+Math.ceil(bags.count/9)*.552)
+ cash.count=Math.min(9*[5,9,12,15][level],Math.ceil(13*Math.log2(1+state.cash/400)));
+ buds.count=Math.min(16*[4,6,8,10][level],loose<=32?loose:32+Math.floor(22*Math.log2(loose/32)));
+ windows.count=flowers.count=bags.count=Math.min(9*(level+1),packed<=18?packed:18+Math.floor(5*Math.log2(packed/18)));
+ const stockBySeed=Empire.licensed()?Object.values(state.legal.farms).flatMap(inv=>Object.entries(inv).map(([id,s])=>[+id,s.n])):state.stock.map((n,i)=>[i,n]);
+ const seen=new Map();
+ for(const [id,n] of stockBySeed)if(n)seen.set(id,(seen.get(id)||0)+n);
+ const signature=[...seen].join('|')+'-'+bags.count;
+ if(signature!==vault.signature){
+ vault.signature=signature;
+ const ids=[];
+ while(ids.length<bags.count&&seen.size)for(const [id,n] of seen){
+ ids.push(id);if(n===1)seen.delete(id);else seen.set(id,n-1)
+ }
+ for(let i=0;i<bags.count;i++)flowers.setColorAt(i,col(petals[look(ids[i]??0)][0]));
+ if(flowers.instanceColor)flowers.instanceColor.needsUpdate=true
+ }
+ vault.height=Math.max(level?2.52+level*.45:0,1.35+Math.ceil(cash.count/9)*.153,1.48+Math.ceil(buds.count/16)*.23,1.31+Math.ceil(bags.count/9)*.552)
 }
 function deliver(kind,count,hue,index){
  if(!vault||state.still||!cells[index])return;
@@ -977,7 +1039,7 @@ function vaultView(dt){
  const ease=f*f*(3-2*f);
  const look=r.position.clone().add(new V(0,(.65+vault.height*.4)*r.scale.y,0));
  const zoom=Math.max(1,1.64/Math.max(.87,camera.aspect),vault.height/3.91);
- const pos=look.clone().add(new V(0,2.82*s,5.84*s).multiplyScalar(zoom).applyQuaternion(r.quaternion));
+ const pos=look.clone().add(new V(0,(state.site%4?.97:2.82)*s,5.84*s).multiplyScalar(zoom).applyQuaternion(r.quaternion));
  const normal=camera.quaternion.clone();
  camera.position.lerp(pos,ease);camera.lookAt(look);camera.quaternion.slerp(normal,1-ease);
  if(!deposit)return;
@@ -998,9 +1060,11 @@ function viewDesk(on){inspect=on;clearFlight()}
 
 const workers=new Map();
 function worker(role){
+ const legs=[];
  const root=group(scene),suit={crew:0xffaa35,packer:0xf25e67,waterer:0x1abbbd,plant:0x93c73c}[role];
  for(const side of [-1,1]){
- box(root,0x353452,.15*side,.37,0,.25,.72,.32);box(root,ink,.15*side,.087,.05,.27,.156,.46)
+ const leg=group(root,.15*side,.72,0);legs.push(leg);
+ box(leg,0x353452,0,-.35,0,.25,.72,.32);box(leg,ink,0,-.633,.05,.27,.156,.46);batch(leg)
  }
  cyl(root,suit,0,1.03,0,.34,.81,8,.94);
  box(root,ink,0,.91,.32,.46,.43,.064);
@@ -1026,13 +1090,37 @@ function worker(role){
  cyl(tool,0xad643e,0,0,0,.141,.26,7,1.32);
  for(let k=0;k<3;k++)rock(tool,0x9eee3a,.11*Math.cos(k*2),.24,0,.135,.146,.064)
  }else{
- box(tool,0x3f8f7c,0,.05,0,.47,.55,.137);
- box(tool,0xffc637,0,.28,0,.49,.078,.15)
+ const pouch=baggie(0x96eb48);tool.add(pouch);pouch.position.y=-.21
  }
  batch(tool);
- return {root,arm,tool,blades,drops}
+ return {root,arm,tool,blades,drops,legs}
+}
+const cans=[];
+function pour(index){
+ let a=cans.find(a=>!a.root.visible);
+ if(!a){
+ const root=group(scene),can=group(root),drops=[];
+ cyl(can,0x239bcb,0,0,0,.31,.57,10);
+ cyl(can,0x64eaff,0,.26,0,.33,.07,10);
+ bar(can,0xffbf26,[-.21,0,0],[-.88,.32,0],.075);
+ cyl(can,0x72eefa,-.9,.32,0,.135,.16,10,1,0,1.1);
+ for(const y of [-.15,.19])bar(can,0xffae30,[.28,y,0],[.52,y,0],.055);
+ bar(can,0xffae30,[.52,.19,0],[.52,-.15,0],.055);batch(can);
+ for(let i=0;i<12;i++){const drop=group(root);rock(drop,0x42e5ff,0,0,0,.047,.104,.046,false);batch(drop,false);drops.push(drop)}
+ cans.push(a={root,can,drops})
+ }
+ Object.assign(a,{index,site:state.site,start:state.seconds});a.root.visible=true
 }
 function staffView(){
+ for(const a of cans){
+ const t=state.seconds-a.start;
+ if(!(a.root.visible=a.site===state.site&&t>=0&&t<1.04))continue;
+ a.root.position.copy(cells[a.index].root.position);
+ const k=Math.min(1,t*5,(1.04-t)*5);
+ a.can.position.set(1.05,2.08+.25*(1-k),.37);
+ a.can.rotation.z=k*.92;a.can.scale.setScalar(k);
+ a.drops.forEach((d,i)=>{const v=(t*2.35+i/12)%1;d.visible=k>.72;d.position.set(.19-.14*v+Math.sin(i)*.115,1.62-.91*v,.39+Math.cos(i)*.12)})
+ }
  for(const a of workers.values())a.root.visible=false;
  for(const j of Empire.animate()){
  const u=state.seconds-j.time,plant=j.id==='plant';
@@ -1041,13 +1129,15 @@ function staffView(){
  const a=workers.get(j.id),pack=j.id==='packer',target=pack?vault.root.position:cells[j.index]?.root.position;if(!target)continue;
  a.root.visible=true;a.root.position.copy(target);
  const owner=pack?vault.root:cells[j.index].root;
- a.root.position.add(new V(pack?2.61:1.24,0,pack?1.13:.96).applyQuaternion(owner.quaternion));
+ const walk=plant?0:Math.min(1,Math.max(0,1-u/.85,(u-3.15)/.85));
+ a.root.position.add(new V(pack?2.28:1.24,.07*walk*Math.abs(Math.sin(u*10)),(pack?1.82:.96)+walk*2.5).applyQuaternion(owner.quaternion));
+ a.legs.forEach((leg,i)=>leg.rotation.x=(i?1:-1)*walk*.69*Math.sin(u*11));
  a.root.rotation.y=owner.rotation.y-2.2;
- a.root.scale.setScalar(Math.min(1,u*6,(2.6-u)*4));
+ a.root.scale.setScalar(Math.min(1,u*6,(4-u)*4));
  a.arm.rotation.x=plant?-.25+.96*Math.sin((u-1.1)*2.1):pack?.41*Math.sin(7*u):.22*Math.sin(5*u);
- a.tool.rotation.x=j.id==='waterer'?.94:0;
+ a.tool.rotation.x=j.id==='waterer'?.94*(1-walk):0;
  a.blades.forEach((b,k)=>b.rotation.y=(k?1:-1)*(.22+.194*Math.sin(21*u)));
- a.drops.forEach((d,k)=>{const v=(u*2+k/9)%1;d.position.set(.24+.12*Math.sin(k)*v,1.48-v*.73,1.41+.21*v)})
+ a.drops.forEach((d,k)=>{d.visible=walk<.1;const v=(u*2+k/9)%1;d.position.set(.24+.12*Math.sin(k)*v,1.48-v*.73,1.41+.21*v)})
  }
 }
 
@@ -1099,13 +1189,21 @@ function render(state,selected,t,dt,still,site){
  for(const r of fans)r.rotation.z=t*3;
  for(const r of rotors)r.rotation.z=t*.56;
  town.forEach((g,i)=>g.visible=i<=state.district);
- let anyReady=false;
+ let anyReady=false,spare=Rig.coverage(Rig.get())-Rig.fitted(Rig.get());
  for(let i=0;i<cells.length;i++){
  const p=slots[i],{pad,planterBox,plant:g,ring,spark,root}=cells[i];
  Build.place(root,Build.pose('p'+i));
  root.visible=true;
  ring.visible=!Build.active&&(i===selected||i===hover);
- toolsAt(cells[i],i,t);
+ const fitted=toolsAt(cells[i],i,t);
+ cells[i].rail.visible=!fitted&&spare-- > 0&&!Build.active;
+ const glow=cells[i].glow;
+ glow.visible=fitted&&!Build.active;
+ if(glow.visible){
+ const uv=Rig.profile(Rig.get());
+ glow.material.color.setHex(uv.tint);
+ glow.material.opacity=Rig.get().uv===2?.39+.13*Math.sin(t*5):.32
+ }
  if(Build.active)pad.visible=false;
  g.visible=p.seed!==null;
  spark.visible=p.progress>=1||!!p.mutant;
@@ -1515,8 +1613,8 @@ function drawShop(...args){
  salesFloor??=buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,texture,shade,ink,rand,loopMesh,leaf,baggie});
  return salesFloor.draw(...args)
 }
-return {drawShop,pickShop:(x,y)=>salesFloor?.pick(x,y),beginPress,pressView,pressTargets,pullPress,seedColor:id=>'#'+petals[look(id)][0].toString(16).padStart(6,'0'),skipFlight(){if(!deposit)return false;clearFlight();return true},viewDesk,onDesk,deliver,beginJob,workView,endJob,snip,turn,targets:diagnostics,init(){outside.visible=false;resize();window.addEventListener('resize',resize)},render,hit,center,hover:i=>hover=i,
- onBud:(x,y)=>!!surface(x,y),
+return {pour,drawShop,pickShop:(x,y)=>salesFloor?.pick(x,y),beginPress,pressView,pressTargets,pullPress,seedColor:id=>'#'+petals[look(id)][0].toString(16).padStart(6,'0'),skipFlight(){if(!deposit)return false;clearFlight();return true},viewDesk,onDesk,deliver,beginJob,workView,endJob,snip,turn,targets:diagnostics,init(){outside.visible=false;resize();window.addEventListener('resize',resize)},render,hit,center,hover:i=>hover=i,
+
  pan(dx,dy){const k=zoom*[14,20,29,40][area]/viewH;panX+=dx*k;panZ+=dy*k},
  zoom:dz=>zoom=T.MathUtils.clamp(zoom+dz,.43,1.38),reset,quality:q=>{quality=q;resize()}};
 })();

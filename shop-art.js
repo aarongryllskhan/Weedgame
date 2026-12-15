@@ -1,6 +1,6 @@
 'use strict';
 function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,texture,shade,ink,rand,loopMesh,leaf,baggie}){
- const PI=Math.PI,V=T.Vector3,s=new T.Scene(),cam=new T.PerspectiveCamera(36,1,.1,100);
+ const PI=Math.PI,V=T.Vector3,s=new T.Scene(),cam=new T.PerspectiveCamera(36,1,.1,180);
  const gold=0xffb72b,teal=0x18978c,cream=0xffe4a4,plum=0x442941,wood=0xae5336,blue=0x293251;
  const sun=new T.DirectionalLight(0xffddae,1.82);sun.position.set(-5,12,5);
  sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
@@ -103,34 +103,67 @@ function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,
  }
  batch(car,false);return car
  });
- box(shell,ink,0,-.26,0,14.45,.46,9.15);
- box(shell,gold,0,-.38,4.61,14.4,.15,.18);
- const floor=texture(1536,960,(c,w,h)=>{
- for(let i=0;i<14;i++)for(let j=0;j<9;j++){
- c.fillStyle=(i+j)%2?'#a8604a':'#ffbb70';c.fillRect(i*w/14,j*h/9,w/14+1,h/9+1);
- c.strokeStyle='#3a2034';c.lineWidth=2;c.strokeRect(i*w/14,j*h/9,w/14,h/9)
+ // Every floor piece samples the same 20 × 18 tile sheet at its world coordinates.
+ // Left and right wings span three columns each. The main room starts at column 3.
+ const tileSize=96;
+ const floor=texture(20*tileSize,18*tileSize,(c,w,h)=>{
+ c.fillStyle='#3a2034';c.fillRect(0,0,w,h);
+ for(let i=0;i<20;i++)for(let j=0;j<18;j++){
+ c.fillStyle=(i+j+1)%2?'#a8604a':'#ffbb70';
+ c.fillRect(i*tileSize+1,j*tileSize+1,tileSize-2,tileSize-2)
  }
  c.fillStyle='#301329';
- for(let i=0;i<2600;i++){c.globalAlpha=rand(.05,.32);c.fillRect(rand(0,w),rand(0,h),rand(2,13),rand(1,3))}
+ for(let i=0;i<7000;i++){c.globalAlpha=rand(.05,.32);c.fillRect(rand(0,w),rand(0,h),rand(2,12),rand(1,3))}
  });
- const tiles=new T.Mesh(new T.PlaneGeometry(14.15,9),new T.MeshLambertMaterial({map:floor}));
- tiles.rotation.x=-PI/2;tiles.position.y=-.022;tiles.receiveShadow=true;s.add(tiles);
- // Border inlay.
- for(const x of [-6.79,6.79])box(shell,0x5c3444,x,-.008,0,.22,.018,8.98);
- for(const z of [-4.31,4.31])box(shell,0x5c3444,0,-.008,z,13.8,.018,.19);
- for(let i=0;i<5;i++){
- const x=rand(-6,6);
- path(shell,[[x,.001,4.3],[x+.17,.001,4.3],[x+.22,.001,4.21]],ink)
+ const paving=new T.MeshLambertMaterial({map:floor});
+ function pave(parent,x,z,w,h){
+ const geom=new T.PlaneGeometry(w,h),uv=geom.attributes.uv;
+ for(let i=0;i<uv.count;i++){
+ const X=x+(uv.getX(i)-.5)*w,Z=z+(.5-uv.getY(i))*h;
+ uv.setXY(i,(X+10)/20,(13.5-Z)/18)
  }
+ const tiles=new T.Mesh(geom,paving);
+ tiles.rotation.x=-PI/2;tiles.position.set(x-parent.position.x,-.022,z-parent.position.z);
+ tiles.receiveShadow=true;parent.add(tiles)
+ }
+ box(shell,ink,0,-.26,0,14,.46,9);
+ pave(s,0,0,14,9);
+ const edge=[-3.5,3.5].map(x=>{
+ const g=group(s,x,0,4.5);
+ box(g,0x5c3444,0,-.012,-.09,7,.015,.16);
+ box(g,teal,0,.09,.015,7,.21,.12);
+ box(g,gold,0,.23,.015,7,.07,.14);
+ box(g,gold,0,-.22,.015,7,.12,.035);batch(g,false);return g
+ });
+ const sections=Array.from({length:6},(_,i)=>{
+ const g=group(s),preview=group(s),x=i%2?3.5:-3.5,z=6+3*(i>>1);
+ box(g,ink,x,-.26,z,7,.46,3);pave(g,x,z,7,3);
+ // Match the side walls to each purchased run. Only exposed seams get a partition.
+ const side=i%2?1:-1;
+ const partition=group(s);
+ function wall(parent,X){
+ box(parent,teal,X,1,z,.16,2.04,3);
+ box(parent,ink,X,.13,z,.18,.26,3);
+ box(parent,gold,X,2.04,z,.2,.13,3);
+ box(parent,wood,X,1,z+1.423,.205,2.09,.15);
+ for(const offset of [-.75,0,.75])box(parent,0x137575,X,.97,z+offset,.169,1.76,.052);
+ }
+ wall(g,side*7);wall(partition,0);batch(partition,false);
+ for(const d of [-1,1]){
+ box(preview,gold,x+d*3.43,.04,z,.14,.08,3);
+ box(preview,gold,x,.04,z+d*1.43,7,.08,.14)
+ }
+ batch(g,false);batch(preview,false);return {g,preview,partition}
+ });
  box(shell,0x884555,2.4,2.75,-4.3,9.35,5.55,.32);
  box(shell,teal,2.38,.84,-4.02,9.42,1.65,.18);
  for(let i=0;i<23;i++)box(shell,0x155667,-2+i*.4,.87,-3.91,.07,1.6,.08);
  box(shell,cream,2.4,1.71,-3.91,9.33,.12,.19);
  for(const x of [-7,-4.58,-2.24,7])box(shell,0x462237,x,2.77,-4,.21,5.55,.35);
- const dividers=[-7.16,7.16].map(x=>{
+ const dividers=[-7,7].map(x=>{
  const g=group(s);
- box(g,teal,x,1.06,0,.24,2.12,8.55);
- box(g,gold,x,2.17,0,.3,.17,8.62);
+ box(g,teal,x,1.06,0,.24,2.12,9);
+ box(g,gold,x,2.17,0,.3,.17,9);
  box(g,wood,x,3.6,-2.88,.24,3,2.76);
  batch(g,false);return g
  });
@@ -196,11 +229,16 @@ function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,
  box(extension,teal,0,.15,-.23,4.41,1.07,.17);
  box(extension,cream,0,.24,.03,4.46,.15,.89);batch(extension,false);
  const wings=[-1,1].map((side,index)=>{
- const g=group(s,side*8.64,0,0);
- box(g,wood,0,-.25,0,3.1,.49,9);
+ const g=group(s,side*8.5,0,0);
+ box(g,ink,0,-.26,0,3,.46,9);
+ pave(g,side*8.5,0,3,9);
+ box(g,0x5c3444,0,-.012,4.41,3,.015,.16);
+ box(g,gold,0,-.22,4.515,3,.12,.035);
  box(g,plum,0,2.5,-4.3,3.16,5,.34);
  box(g,teal,side*1.49,1,0,.18,2,8.9);
- box(g,gold,side*1.49,2,0,.22,.14,8.9);
+ box(g,gold,side*1.49,2,0,.22,.14,9);
+ box(g,teal,0,.41,4.46,3,.84,.15);
+ box(g,gold,0,.86,4.46,3,.1,.16);
  box(g,blue,0,1,-2,2.94,2,.93);
  word(g,index?'ANNEX':'EAST WING',0,3.75,-4,2.87,.76);
  for(const y of [2,2.85])box(g,cream,0,y,-1.95,3,.14,1);
@@ -591,6 +629,14 @@ function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,
  const travel=f.trip?smooth(1-(f.trip.due-t)/2.5):0;
  const delivery=between([-.48,-2.5],Build.position(Build.pose('rack'),0,-1.28),travel);
  pose(kit,...delivery,Build.pose('rack').r*PI/2,f.trip?1:0,t,travel,f.trip?.pack.id);
+ const extra=f.kit[10]?2:f.kit[9]?1:0,depth=Math.max(Floor.depth(f,0),Floor.depth(f,1));
+ wings.forEach((g,i)=>g.visible=i<extra);dividers.forEach((g,i)=>g.visible=i>=extra);
+ edge.forEach((trim,i)=>trim.position.z=4.5+3*Floor.depth(f,i));
+ sections.forEach(({g,preview,partition},i)=>{
+ g.visible=!!f.kit[15+i];
+ partition.visible=g.visible&&!f.kit[15+(i^1)];
+ preview.visible=f.previewSection===15+i
+ });
  if(Build.active){
  for(const a of live.values())a.root.visible=false;
  renderer.render(s,Build.preview(s));return []
@@ -611,13 +657,12 @@ function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,
  }
  const target=live.get(follow)?.root.position,zoom=target?(cam.aspect<.8?.36:.53):1;
  const mix=state.still?1:1-Math.exp(-6*dt);
- scale+=(zoom-scale)*mix;focus.lerp(target?new V(target.x,1.49,target.z):new V(0,1.63,0),mix);
+ scale+=(zoom-scale)*mix;focus.lerp(target?new V(target.x,1.49,target.z):new V(0,1.63,depth*1.5),mix);
  cam.aspect=innerWidth/innerHeight;
- const extra=f.kit[10]?2:f.kit[9]?1:0;
- wings.forEach((g,i)=>g.visible=i<extra);dividers.forEach((g,i)=>g.visible=i>=extra);
- const d=scale*Math.max(20.8,(cam.aspect<.89?18:26.55)*(1+.18*extra)/cam.aspect);
+ const d=scale*Math.max(20.8+depth*3.7,(cam.aspect<.89?18:26.55)*(1+.18*extra)/cam.aspect+depth*1.8);
+ const pitch=.469+.058*depth;
  const angle=.11+(1-scale)*1.75;
- cam.position.set(focus.x+d*.893*Math.sin(angle),focus.y+d*.452,focus.z+d*.893*Math.cos(angle));
+ cam.position.set(focus.x+d*Math.cos(pitch)*Math.sin(angle),focus.y+d*Math.sin(pitch),focus.z+d*Math.cos(pitch)*Math.cos(angle));
  cam.lookAt(focus);cam.updateProjectionMatrix();
  Showcase.render(s,cam,true);
  renderer.render(s,cam);

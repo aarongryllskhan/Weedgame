@@ -70,15 +70,21 @@ try{
  selected=Math.min(slots().length-1,state.selected??6)
 }catch{canSave=false}
 function prepare(){
- state.league??=newLeague();
+ state.league??=newLeague();state.tastes??={};state.strainSales??={};state.packedTotal??=0;
  setupCompany();state.legal??=retailStart();branch=0;source=state.site;shippingNote='';
  while(state.stock.length<strains.length)state.stock.push(0);
  while(state.owned.length<strains.length)state.owned.push(false);
  for(const i of shopSeeds)if(!strains[i].cost)state.owned[i]=true;
  Rig.setup();Cards.setup();Empire.setup();Floor.setup();Records.setup();
+ state.lots.forEach((lot,i)=>lot?.forEach(p=>{if(p.seed!==null)p.farm??=i}));
  // Preserve useful throughput for crews hired before the press had upgrades.
  state.supply.press??=state.items.packer?Math.min(5,Empire.tier('packer')+1):0;
  while(state.league.mastery.length<strains.length)state.league.mastery.push(0);
+ // Preserve prices for saves above rank five under the old ten-rank system.
+ if(!state.league.legacyPrice){
+ state.league.legacyPrice={};
+ state.league.mastery.forEach((n,i)=>{if(n>=1500)state.league.legacyPrice[i]=5+[1500,5000,15000,40000,100000].filter(k=>n>=k).length})
+ }
  calendar()
 }
 prepare();
@@ -89,11 +95,11 @@ function save(){
 }
 const stock=()=>state.stock.reduce((a,b)=>a+b,0),capacity=()=>Math.max(80,totalPlots()*10)*(state.items.stash?2+.5*tier(1):1)+20*state.rooms.reduce((n,r)=>n+(r?.layout?Build.extras('locker',r.layout).length:0),0);
 const day=()=>1+Math.floor(state.seconds/90),qty=i=>strains[i].qty+(state.items.yield?2+tier(2):0);
-const harvestSize=p=>(qty(p.seed)+(p.fed?2:0)+Math.floor(state.league.levels[2]/2)+(p.rig?.bonus??0))*(p.rig?.mult??1)*(boosted('double')?2:1);
+const harvestSize=p=>(qty(p.seed)+Number(p.bloom>=.75)+(p.fed?2:0)+Math.floor(state.league.levels[2]/2)+(p.rig?.bonus??0))*(p.rig?.mult??1)*(boosted('double')?2:1);
 const clusters=p=>Math.min(10,harvestSize(p));
-const rate=i=>Math.round(strains[i].value*(1+.05*state.supply.depots)*(1+state.district*.2+.04*state.league.levels[1]+.05*mastery(i))*prestigeBonus());
+const rate=i=>Math.round(strains[i].value*(1+.05*state.supply.depots)*(1+state.district*.2+.04*state.league.levels[1]+.05*priceRanks(i))*prestigeBonus());
 const duration=i=>strains[i].time/(state.items.speed?1.5+.15*tier(0):1)/(1+.03*state.league.levels[0]+(research(1)?.15:0)+(employed('waterer')?.05*ability(0):0))/(eventActive(1)?1.25:eventActive(2)?.8:1)/(boosted('speed')?2:1);
-const cycleTime=p=>duration(p.seed)/(p.rig?.speed??1);
+const cycleTime=p=>duration(p.seed)/(p.rig?.speed??1)/Rig.profile(Rig.get(p.farm)).speed;
 const income=()=>Empire.street()?([0,1,4,12,35,90,240,600][state.district]||0):0;
 function burst(count=15,grand=false){
  if(state.still)return;
@@ -144,10 +150,10 @@ const used=()=>stock()+legalCount()+4*state.co.products.length+state.loose.reduc
 const arrivalDelay=()=>(employed('shop')?8:state.items.radio?15:30)*(eventActive(3)?2:1);
 function arrive(){
  if(!Empire.street())return;
- if(state.queue.length>=3)return;
- const count=brand()?people.length:8;
- let i=state.serial++%count;
- while(state.queue.includes(i))i=(i+1)%count;
+ const roster=people.map((_,i)=>i).filter(i=>brand()||i!==8&&i!==9);
+ if(roster.every(i=>state.queue.includes(i)))return;
+ let i=roster[state.serial++%roster.length];
+ while(state.queue.includes(i))i=roster[state.serial++%roster.length];
  state.queue.push(i);
  if(state.queue.length===1){visitor=0;state.nextVisit=state.seconds+arrivalDelay()}
 }
@@ -179,6 +185,7 @@ function pressUpgrade(){
 function pack(batch,auto=false,count=batch.n){
  const index=state.loose.indexOf(batch);
  if(index<0||!Number.isInteger(count)||count<1||count>batch.n)return false;
+ state.packedTotal+=count;
  const sealed={...batch,n:count};
  if(auto)sealed.quality=(sealed.quality??1)*(1+ability(2)*.05);
  if(sealed.legal){
@@ -212,19 +219,28 @@ function trim(p,replant=false){
  if(replant&&employed('crew'))state.co.staff[1]++;else if(!repeat)state.co.manualTrims++;
  state.co.xp+=8;
  const farm=p.farm??state.lots.findIndex(lot=>lot?.includes(p));
- const batch={farm,legal:p.legal,seed:p.seed,n:harvestSize(p),quality:qualityValue(p)*(replant&&employed('crew')?1+ability(1)*.05:1)};state.league.mastery[p.seed]++;
+ const batch={farm,legal:p.legal,seed:p.seed,n:harvestSize(p),quality:qualityValue(p)*(replant&&employed('crew')?1+ability(1)*.05:1)};trimRank(p.seed);
  if(p.starter)state.tour=4;
  state.loose.push(batch);state.picked++;Records.track("harvests");Records.track("buds",batch.n);
- delete p.rig;delete p.repeat;delete p.starter;delete p.fed;delete p.grade;delete p.mutant;delete p.legal;delete p.farm;Object.assign(p,slot());
+ delete p.rig;delete p.bloom;delete p.repeat;delete p.starter;delete p.fed;delete p.grade;delete p.mutant;delete p.legal;delete p.farm;Object.assign(p,slot());
  if(replant&&Empire.tier('crew')>=2||repeat)place(p,farm,batch.seed,!!repeat);
  return batch
 }
 const pouchCount=n=>n+' '+(n===1?'pouch':'pouches');
+function wantsVariety(key,id){
+ const last=state.tastes[key];
+ return last?.id===id&&last.times>=2+Number(key.slice(1))%3
+}
+function recordStrain(id,n,key){
+ if(!strains[id])return;
+ if(key){const last=state.tastes[key];state.tastes[key]={id,times:last?.id===id?last.times+1:1}}
+ Empire.recordSale(id,n)
+}
 function offer(person,i,n=people[person][3]){
  const [, ,fav,size]=people[person];
- if(!Number.isInteger(n)||n<1||n>size||!(state.stock[i]>=n))return null;
+ if(wantsVariety('d'+person,i)||!Number.isInteger(n)||n<1||n>size||!(state.stock[i]>=n))return null;
  const loyalty=Math.min(state.visits[person],5);
- return {n,amount:Math.round(n*rate(i)*(state.co.quality[i]??1)*(1+(i===fav?.2:0)+loyalty*.03+(person>=8?.55:0)+(employed('shop')?.05*ability(3):0)))}
+ return {n,amount:Math.round(n*rate(i)*(state.co.quality[i]??1)*(1+(i===fav?.2:0)+loyalty*.03+((person===8||person===9)?.55:0)+(employed('shop')?.05*ability(3):0)))}
 }
 function serve(index,i,count){
  const person=state.queue[index];if(person===undefined)return;
@@ -233,7 +249,7 @@ function serve(index,i,count){
  const {n,amount}=sale;
  if(people[person][2]===i)state.league.favourites++;
  state.co.rep+=eventActive(0)?2:1;state.co.xp+=8;
- state.stock[i]-=n;state.sold+=n;Records.sale(amount);add(amount);state.visits[person]++;
+ recordStrain(i,n,'d'+person);state.stock[i]-=n;state.sold+=n;Records.sale(amount);add(amount);state.visits[person]++;
  state.queue.splice(index,1);visitor=0;
  if(state.tour===5)state.tour=6;
  return {person,n,amount,seed:i}
@@ -248,7 +264,11 @@ function advance(dt){
  }
  for(const lot of state.lots)if(lot)for(const p of lot){
  if(p.seed===null||p===Bench.target)continue;
- if(p.water)p.progress=Math.min(1,p.progress+dt/cycleTime(p));
+ if(p.water&&p.progress<1){
+ const delta=Math.min(1-p.progress,dt/cycleTime(p));
+ if(Rig.get(p.farm)?.uv===3)p.bloom=(p.bloom||0)+delta;
+ p.progress+=delta
+ }
  if(p.progress>=1&&p.repeat&&!employed('crew'))trim(p,false)
  }
  Empire.team(prev);
@@ -256,18 +276,34 @@ function advance(dt){
  if(!state.queue.length)arrive();
  state.co.staff[3]++;if(state.co.products.length){tinSale(0);return}
  if(!stock()){Workshop.sale(0,Workshop.list(state.floorData[0])[0]);return}
- const [, ,fav,order]=people[state.queue[0]];
- const i=state.stock[fav]?fav:state.stock.findIndex(n=>n>0);
- serve(0,i,state.stock[i]>=order?order:1)
+ for(const [k,person] of state.queue.entries()){
+ const [, ,fav,order]=people[person];
+ const i=offer(person,fav,1)?fav:state.stock.findIndex((n,i)=>n&&offer(person,i,1));
+ if(i>=0){serve(k,i,state.stock[i]>=order?order:1);return}
+ }
+ state.co.staff[3]--;
+ if(Workshop.amount(state.floorData[0]))Workshop.sale(0,Workshop.list(state.floorData[0])[0])
  }
 }
+let recapPending='',simulatingAway=false;
 function away(){
  calendar();let elapsed=Math.min(research(5)?28800:3600,(Date.now()-state.stamp)/1000);
- Floor.recap(true);const before=state.cash;
+ const duration=elapsed,before=state.cash;
+ const stats=()=>[state.watered,state.picked,state.planted,state.packedTotal,state.sold,state.co.staff[3],badgeCount(),Object.values(state.floorData).reduce((n,f)=>n+f.sales,0)];
+ const prior=stats();
+ simulatingAway=true;Floor.recap(true);
  while(elapsed>0){advance(Math.min(1,elapsed));elapsed-=1}
  checkGoals(true);
- Floor.recap(false);
- if(state.cash>before)toast('Welcome back!  +'+fmt(state.cash-before));
+ Floor.recap(false);simulatingAway=false;
+ if((duration>=60||duration>=10&&stats().some((v,i)=>v>prior[i]))&&state.tour===7){
+ const labels=['Plants watered','Harvests trimmed','Seeds planted','Baggies sealed','Items sold','Door orders served','Strain badges earned','Shop checkouts'];
+ const jobs=stats().map((n,i)=>n-prior[i]);
+ recapPending=spread(clockLabel(duration)+' away','+'+fmt(state.cash-before))+
+ '<p>Across all properties, including automatic equipment</p>'+
+ jobs.map((v,i)=>v?row(labels[i],'','<b class="green">+'+v+'</b>'):'').join('')+
+ (!jobs.some(Boolean)?'<p>No jobs completed. Check your crew, seeds, water and available storage.</p>':'')+
+ row('Ready to trim',state.supply.water+' water left',state.lots.flat().filter(p=>p?.progress>=1).length)+btn('Back to work','close',false,'wide')
+ }
  save()
 }
 function move(by){
@@ -313,7 +349,7 @@ function action(direct=false){
  if(p.seed===null){
  if(!place(p)){toast('Use the same strain in linked pots');openPanel('rig');return}
  sound('grow');checkGoals();save();update();
- if(!p.water&&!employed('waterer'))startWater(p)
+
  }else if(!p.water)startWater(p);
  else if(p.progress>=1){
  if(used()+harvestSize(p)>capacity()){openPanel(legalCount()?'legal':state.loose.length?'work':'sell');toast('Make space in storage');return}
@@ -325,9 +361,10 @@ function action(direct=false){
  }else openPanel('plant')
 }
 function startWater(p){
- if(Rig.rack(selected)){openPanel('rig');return}
+ if(Rig.rack(selected)){openPanel('rig');command('tab-1');return}
  if(!state.supply.water){openPanel('shop');toast('Buy water first');return}
- Bench.open('water',p,1,()=>{water(p);endJob(p.starter?'Starter ready!':'Watered • '+clockLabel(cycleTime(p)))})
+ if(p.water||p.seed===null)return;
+ water(p);Yard.pour(selected);endJob(p.starter?'Starter ready!':'Watered • '+clockLabel(cycleTime(p)))
 }
 function nextGuide(){
  if(state.tour===0){state.tour=1;selected=6}
@@ -348,8 +385,8 @@ function guide(){
  const lines=[
  ['Hey, I’m Roxy. We’ve got one pot, a starter lamp and an empty wallet. Let’s earn our second plot.','Let’s grow'],
  ['Tap any floor spot to place your free pot. This first seed is on me. Future pots cost $60.','Pick for me'],
- ['Hold on the plant or the soil at its base. Watch the soil darken as you pour.','Water'],
- ['Gold means ready! Swipe down through buds to trim. Drag sideways on the leaves to turn the plant.','Trim'],
+ ['Tap the plant to water it. Each plant uses one water.','Water'],
+ ['Gold means ready! Swipe to trim. Right-drag to turn, or hold one finger and swipe with a second.','Trim'],
  ['Tap Pack. Pull the green handle once per bud. Upgrade the press in Shop → Gear to seal more at once.','Pack'],
  ['Ziggy wants one pouch. Sell him one and keep the rest for later.','Answer'],
  ['First sale! You have '+pouchCount(stock())+' left. Tap a $60 socket for another pot. The legal grow room and dispensary unlock at level 5 for $5,000.','Got it']
@@ -364,6 +401,7 @@ function plotStatus(p){
 function put(id,value){if($(id).textContent!==String(value))$(id).textContent=value}
 const compactValue=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:1});
 function update(){
+ $('game').classList.toggle('quiet',state.still);
  Floor.hud();calendar();const jobs=allJobs().filter(j=>!j.claimed&&progressOf(j)>=j.n).length;
  put('jobBadge',jobs?' • '+jobs:'');put('runningBoosts',['speed','double'].filter(boosted).map(k=>(k==='speed'?'Speed ':'Yield ')+clockLabel(remaining(k))).join(' • '));
  const s=state,p=slots()[selected],next=districts[s.district+1];
@@ -374,6 +412,9 @@ function update(){
  for(const [id,value] of [['waterLeft',s.supply.water],['seedsLeft',seeds],['bagsLeft',ledger.roomPacked],['nugsLeft',s.league.goldenNugs]]){
  put(id,compactValue.format(value));$(id).classList.toggle('empty',value===0)
  }
+ $('powerUsed').style.color='#'+Rig.profile(Rig.get()).tint.toString(16);
+ put('powerUsed',Rig.load(Rig.get())+'/'+Rig.power(Rig.get()));
+ $('tradeName').textContent=Empire.licensed()?'Stores':'Sell';
  put('capacity',ledger.roomLoose===1?' bud':' buds');
  put('day','Day '+compactValue.format(day()));
  put('level','LV. '+playerLevel());put('title',districts[s.district][2]);
@@ -391,13 +432,17 @@ function update(){
  const iconId=empty&&ledger.roomLoose?'bag':empty?'leaf':!p.water?'drop':ready?'cut':'house';
  $('actionIcon').firstChild.setAttribute('href','#'+iconId);
  $('action').title=empty&&ledger.roomLoose?'Pack trimmed buds':plotStatus(p);put('loose',ledger.roomLoose||'');
- if(!Rig.installed(selected)&&state.tour>=7&&moving<0&&!ledger.roomLoose){
- put('strain','Socket '+(selected+1));put('status','No equipment');put('verb','Equip');$('actionIcon').firstChild.setAttribute('href','#gear')
+ if(!Rig.installed(selected)&&state.tour>=7&&moving<0){
+ put('strain','Socket '+(selected+1));put('status','No equipment');
+ if(!ledger.roomLoose){put('verb','Equip');$('actionIcon').firstChild.setAttribute('href','#gear')}
  }
  if(p.seed!==null&&!p.water&&Rig.rack(selected))put('verb','Tank');
  const v=s.queue[0],button=$('visitor');button.hidden=v===undefined||s.tour<5;
  if(!button.hidden&&button.dataset.key!==s.queue.join()){
- button.dataset.key=s.queue.join();button.innerHTML=portrait(v>=8?v+1:v)+'<span>'+people[v][0]+'<small>At the door • '+s.queue.length+'</small></span>'
+ button.dataset.key=s.queue.join();
+ button.classList.toggle('busy',s.queue.length>4);
+ button.innerHTML=s.queue.slice(0,10).map((id,k)=>'<button data-guest="'+k+'" aria-label="Serve '+people[id][0]+'">'+portrait(id>=8?id+1:id)+'<span>'+people[id][0]+'<small>At the door</small></span></button>').join('')+
+ (s.queue.length>10?'<button data-guest="10">+'+(s.queue.length-10)+' more</button>':'')
  }
  guide();
  const goal=goals[s.goal];
@@ -424,7 +469,7 @@ function shop(){
  const b=has&&tab===2?btn(state[id]?'On':'Off','toggle-'+id):btn(has?'Owned':fmt(price),'buy-'+id,has||state.cash<price);
  html+=row(name,desc,b)
  }
- if(tab===1)html+=btn('Workshop • Hash, edibles & glass','go-workshop',false,'wide')+btn('Pots • Lights • Hydroponics','equip',false,'wide')+feedOptions();
+ if(tab===1)html+=btn('Pots • UV lights • Hydroponics','equip',false,'wide')+feedOptions();
  if(tab===2)html+='<p>Hire once, then switch each job on or off. Staff gain experience and keep working while you’re away. Leave space in storage for harvests.</p>'
  }
  return html
@@ -444,18 +489,19 @@ async function reward(k){
 function sellPanel(){
  if(receipt){
  const {person:i,amount,n}=receipt;
- return '<div class="meeting">'+portrait(i>=8?i+1:i)+'<div><h2>'+people[i][0]+'</h2>“'+people[i][6]+'”</div></div>'+row(receipt.item?'Sold '+receipt.item:receipt.seed===undefined?'Sold one collector tin':'Sold '+pouchCount(n)+' of '+strains[receipt.seed].name,pouchCount(stock())+' left in stock','<h2 class="green">+'+fmt(amount)+'</h2>')+btn(state.queue.length?'Next customer':'Back to work',state.queue.length?'another':'close',false,'wide')
+ return '<div class="meeting">'+portrait(i>=8?i+1:i)+'<div><h2>'+people[i][0]+'</h2>“'+people[i][6]+'”</div></div>'+row(receipt.item?'Sold '+receipt.item:receipt.seed===undefined?'Sold one collector tin':'Sold '+pouchCount(n)+' of '+strains[receipt.seed].name,pouchCount(stock())+' left in stock','<h2 class="green">+'+fmt(amount)+'</h2>')+Empire.milestone(receipt.seed)+btn(state.queue.length?'Next customer':'Back to work',state.queue.length?'another':'close',false,'wide')
  }
  let html=spread('Packed stock',pouchCount(stock()));
- if(!state.queue.length)return html+'<p>Next knock in '+Math.max(1,Math.ceil(state.nextVisit-state.seconds))+'s. The first bag you pack attracts a visitor.</p>'+btn('Grow room','work',false,'wide');
+ if(!state.queue.length)return html+'<p>Next knock in '+Math.max(1,Math.ceil(state.nextVisit-state.seconds))+'s. The first bag you pack attracts a visitor.</p>'+btn('Plant tasks','work',false,'wide');
  const i=state.queue[visitor]??state.queue[0],[name,role,fav,size,first,again]=people[i];
- html+='<div class="tabs">'+state.queue.map((v,k)=>'<button class="tab '+(visitor===k?'':'off')+'" data-cmd="visitor-'+k+'">'+people[v][0]+'</button>').join('')+'</div>';
+ html+='<div class="tabs guests">'+state.queue.map((v,k)=>'<button class="tab '+(visitor===k?'':'off')+'" data-cmd="visitor-'+k+'">'+people[v][0]+'</button>').join('')+'</div>';
  html+='<div class="meeting">'+portrait(i>=8?i+1:i)+'<div><h2>'+name+'</h2><small>'+role+'</small>“'+(state.visits[i]?again:first)+'”</div></div>';
- html+='<div class="notice">Requests '+pouchCount(size)+'<span>'+strains[fav].name+' +20%</span></div>';
+ html+='<div class="notice">Requests '+pouchCount(size)+'<span>'+(wantsVariety('d'+i,fav)?'New variety please':strains[fav].name+' +20%')+'</span></div>';
  html+='<p>One bud per pouch • Loyalty +'+Math.min(5,state.visits[i])*3+'%</p>';
  strains.forEach(({name},j)=>{
  const have=state.stock[j];if(!have)return;
  const single=offer(i,j,1),full=offer(i,j);
+ if(!single){html+=row(name,'“I’ve had enough of this one. What else is on the menu?”',btn('Seeds','go-shop'));return}
  const one=btn('Sell 1 • '+fmt(single.amount),'deal-'+j);
  const more=size>1&&full?btn('Sell '+size+' • '+fmt(full.amount),'multi-'+j):'';
  html+='<div class="row saleLine"><div>'+name+'<small>'+pouchCount(have)+' available</small></div><div class="saleChoices">'+one+more+'</div></div>'
@@ -489,10 +535,10 @@ function cartel(){return Empire.map()}
 function helpPanel(){
  const law=Empire.legal(),street=Empire.street();
  let h=title('Roxy’s quick guide');
- h+=row('1 • Choose a pot','Tap an empty pot to plant for free. Grow → Plant All costs 1 Golden Nug per use. Earn Golden Nugs from League contracts.',btn('Supplies','go-shop'));
- h+=row('2 • Grow','Hold over the base to water. Your starter ripens immediately. Later crops take time. Buy seeds and water in Shop.',btn('Grow','work'));
- h+=row('3 • Trim and pack','Swipe down through buds to cut. Drag leaves sideways to turn. Pull once per load. Upgrade the press in Shop → Gear.',btn('Stash','go-stash'));
- if(!law)h+=row('Open The Green Door',Empire.requirement()+' • Visit the legal grow room from Grow.',btn('Empire','go-cartel'));
+ h+=row('1 • Choose a pot','Tap an empty pot to plant for free. Tasks → Plant All costs 1 Golden Nug per use. Earn one through the weekly League challenge.',btn('Supplies','go-shop'));
+ h+=row('2 • Grow','Tap a dry plant to water. Your starter ripens immediately. Later crops take time. Buy seeds and water in Shop.',btn('Tasks','work'));
+ h+=row('3 • Trim and pack','Swipe to cut. Right-drag or hold one finger and swipe with another to rotate. Pull once per load. Upgrade the press in Shop → Gear.',btn('Stash','go-stash'));
+ if(!law)h+=row('Open The Green Door',Empire.requirement()+' • Visit the legal grow room from Tasks.',btn('Empire','go-cartel'));
  if(law)h+=row('4 • Supply your store','Stash → Send stock. Pick the destination and quantity. In the store, use Stock → Fill, open the shop and tap a shopper at the till.',btn('Stores','go-legal'));
  if(street)h+=row('Door sales','Tap a visitor to see their request. Sell one pouch or the requested quantity.',btn('Sell','go-sell'));
  return h+row('Build your business','Tap the day for statistics. Open Collection to browse seed cards and boosters. Decorate rooms in Upgrades.',btn('Business','go-hq'))+
@@ -510,13 +556,13 @@ function settings(){
  return spread('All-time earnings',fmt(state.earned))+
  btn('How to play • Roxy’s guide','go-help',false,'wide')+
  '<p>Drag the floor to pan. Pinch or scroll to zoom. Tap an empty part of the room to reset the view.</p>'+
- (matchMedia('(pointer:fine)').matches?'<p>A / D select. E tends. M moves. R resets the view. 1 Shop • 2 Sell • 3 Empire • 4 Properties • 5 Grow.</p>':'')+
+ (matchMedia('(pointer:fine)').matches?'<p>A / D select. E tends. M moves. R resets the view. 1 Shop • 2 Sell • 3 Empire • 4 Properties • 5 Tasks.</p>':'')+
  row('Sound effects','',btn(state.sound?'On':'Off','toggle-sound'))+
  row('Graphics','',btn(state.quality?'High':'Low','toggle-quality'))+
  row('Motion','',btn(state.still?'Reduced':'Full','toggle-still'))+
  '<p>'+(canSave?'Progress saves automatically in this browser.':'Storage unavailable. Progress lasts for this session only.')+'</p>'+btn('New game','reset',false,'danger')
 }
-const panels={help:['How to play',helpPanel],display:['Card display',Showcase.panel],delivery:['Send stock',deliveryPanel],cards:['County cards',Cards.panel],reports:['Statistics',Records.panel],stash:['Stash',stashPage],plot:['Buy a plot',Empire.plot],plant:['Plant details',Empire.plant],sow:['Choose seeds',Empire.sowMenu],workshop:['Workshop',Workshop.panel],rig:['Grow equipment',Rig.info],...Floor.panels,...enterprisePanels,legal:['Dispensaries',retailPanel],league:['County league',leaguePanel],places:['Properties',places],work:['Grow room',work],shop:['Shop',shop],sell:['Sell buds',sellPanel],cartel:['Your empire',cartel],goals:['Jobs',goalsPanel],settings:['Settings',settings],
+const panels={help:['How to play',helpPanel],display:['Card display',Showcase.panel],delivery:['Send stock',deliveryPanel],cards:['County cards',Cards.panel],reports:['Statistics',Records.panel],stash:['Stash',stashPage],plot:['Buy a plot',Empire.plot],plant:['Plant details',Empire.plant],sow:['Choose seeds',Empire.sowMenu],workshop:['Workshop',Workshop.panel],rig:['Grow equipment',Rig.info],...Floor.panels,...enterprisePanels,legal:['Dispensaries',retailPanel],league:['County league',leaguePanel],places:['Properties',places],work:['Plant tasks',work],recap:['Welcome back!',()=>recapPending],shop:['Shop',shop],sell:['Sell buds',sellPanel],cartel:['Your empire',cartel],goals:['Jobs',goalsPanel],settings:['Settings',settings],
  reset:['New game',()=>'<h2>Erase this cartel?</h2><p>Starting over permanently removes this save and all its progress.</p>'+btn('Keep playing','back')+' '+btn('Erase save','erase',false,'danger')],
  win:['Cartel legend!',()=>'<div class="notice">'+icon('crown')+' 8 districts controlled</div><h2>You own Kush County!</h2><p>Orion Station is open. Find cosmic seeds under Shop → Special.</p>'+row('Total sold',state.picked+' harvests',state.sold+' items')+btn('Keep growing','close',false,'wide')]};
 let lastHTML='',cashPending=0,viewing=false;
@@ -533,7 +579,7 @@ function drawPanel(){
  $('content').scrollTop=scroll;
  if(focus)$('content').querySelector('[data-cmd="'+focus+'"]')?.focus({preventScroll:true})
 }
-function openPanel(id){
+function openPanel(id,guest=0){
  if(!state.path)return;
  if(id==='display')Showcase.start();
  if(id==='places')Empire.home();
@@ -545,10 +591,10 @@ function openPanel(id){
  const section=id==='hq'?(['staff','gear','research','decor','prestige'].includes(modal)?1:['genes','book','badges','rivals'].includes(modal)?2:0):0;
  if(Bench.active||(state.tour<7&&id!=='sell'))return;
  moving=-1;
- receipt=null;visitor=0;modal=id;tab=section;lastHTML='';put('heading',panels[id][0]);$('overlay').hidden=false;
+ receipt=null;visitor=Number.isInteger(guest)?guest:0;modal=id;tab=section;lastHTML='';put('heading',panels[id][0]);$('overlay').hidden=false;
  drawPanel();$('content').scrollTop=0;$('close').focus({preventScroll:true});sound('click')
 }
-function closePanel(){Booster.stop();if(cashPending){Yard.deliver('cash',Math.ceil(cashPending/40),0,selected);cashPending=0}if(state.tour===6)shown=-1;modal='';receipt=null;$('overlay').hidden=true;sound('click');update()}
+function closePanel(){if(modal==='recap')recapPending='';Booster.stop();if(cashPending){Yard.deliver('cash',Math.ceil(cashPending/40),0,selected);cashPending=0}if(state.tour===6)shown=-1;modal='';receipt=null;$('overlay').hidden=true;sound('click');update()}
 function purchase(price){if(!Number.isFinite(price)||price<0||state.cash<price)return false;Records.track("spent",price);state.cash-=price;sound('money');return true}
 function command(cmd){
  const [what,id]=cmd.split('-'),n=Number(id);
@@ -562,6 +608,7 @@ function command(cmd){
  case 'goods':receipt=Workshop.sale(visitor,n);if(receipt){cashPending+=receipt.amount;sound('money')}break;
  case 'rig':Rig.change(id);break;
  case 'equip':openPanel('rig');return;
+ case 'hydro':openPanel('rig');command('tab-1');return;
  case 'job':claimJob(n);break;
  case 'lab':labUpgrade(n);break;
  case 'use':useTicket(id);break;
@@ -582,6 +629,7 @@ function command(cmd){
  case 'places':openPanel('places');return;
  case 'work':openPanel('work');return;
  case 'crew':openPanel('shop');tab=2;drawPanel();return;
+ case 'pot':if(slots()[n]){selected=n;closePanel();action(true)}return;
  case 'spot':selected=n;Yard.reset();break;
  case 'move':moving=selected;closePanel();toast('Tap a destination');break;
  case 'tend':closePanel();action(true);return;
@@ -624,8 +672,8 @@ function bind(){
  $('breakdown').title='View inventory by location';$('deskExit').onclick=()=>deskMode(false);
  $('deskSend').onclick=()=>{deskMode(false);delivery(state.site,state.legal.last)};
  $('deskPack').onclick=()=>{deskMode(false);bagJob()};
- $('visitor').onclick=()=>openPanel('sell');
- document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openPanel(b.dataset.open));
+ $('visitor').onclick=e=>{const b=e.target.closest('[data-guest]');if(b)openPanel('sell',Number(b.dataset.guest))};
+ document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openPanel(b.dataset.open==='sell'&&Empire.licensed()?'legal':b.dataset.open));
  document.querySelectorAll('[data-supply]').forEach(b=>b.onclick=()=>openPanel(b.dataset.supply));
  $('audio').onclick=()=>command('toggle-sound');
  $('close').onclick=closePanel;$('overlay').onclick=e=>{if(e.target===$('overlay'))closePanel()};
@@ -717,7 +765,7 @@ function bind(){
  if(k==='d'||k==='arrowright')move(1);
  if(k==='e')action();
  if(k==='r')Yard.reset();
- if(['1','2','3','4','5','escape'].includes(k))openPanel({'1':'shop','2':'sell','3':'cartel','4':'places','5':'work','escape':'settings'}[k])
+ if(['1','2','3','4','5','escape'].includes(k))openPanel({'1':'shop','2':Empire.licensed()?'legal':'sell','3':'cartel','4':'places','5':'work','escape':'settings'}[k])
  });
  addEventListener('pagehide',save);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else {if(!Build.active)away();last=performance.now()}})
@@ -730,6 +778,7 @@ function frame(t){
  if(!Build.active&&t-lastUpdate>110){checkGoals();update();lastUpdate=t;if(modal)drawPanel()}
  if(t-lastSave>2000){save();lastSave=t}
  if(Bench.active)return;
+ if(recapPending&&!modal&&!Build.active&&state.tour===7)openPanel('recap');
  if(Floor.active){Floor.render(dt);return}
  const pt=Yard.render(state,selected,now,dt,state.still,sites[state.site]);
  const marker=$('marker');marker.disabled=state.tour<2||moving>=0;

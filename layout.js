@@ -88,12 +88,16 @@ const Build=(()=>{
  return list
  }
  const collide=(a,b,gap=0)=>Math.abs(a.x-b.x)<(a.w+b.w)/2+gap-.001&&Math.abs(a.z-b.z)<(a.d+b.d)/2+gap-.001;
- const shopBounds=f=>[f.kit[9]?-9.86:-6.86,f.kit[10]?9.86:6.86,-2.68,4.32];
+ const shopBounds=f=>[f.kit[9]?-9.86:-6.86,f.kit[10]?9.86:6.86,-2.68,4.32+3*Math.max(Floor.depth(f,0),Floor.depth(f,1))];
  function barriers(f){
  const r=[];
  for(const dir of [-1,1]){
+ const extension=3*Floor.depth(f,+(dir>0));
+ if(extension<9)r.push({x:dir*3.5,z:8.82+extension/2,w:7,d:9-extension});
+ r.push({x:dir*8.5,z:8.82,w:3,d:9});
+ if(extension)r.push({x:dir*6.96,z:4.5+extension/2,w:.25,d:extension});
  r.push({x:dir*6.87,z:-.68,w:.56,d:3.9});
- if(f.kit[dir<0?9:10])r.push({x:dir*8.64,z:-2,w:3,d:1.1});
+ if(f.kit[dir<0?9:10])r.push({x:dir*8.5,z:-2,w:3,d:1.1});
  // Reserve the speaker recess even before the optional sound system is fitted.
  r.push({x:dir*6.38,z:1.94,w:.92,d:.72})
  }
@@ -216,7 +220,7 @@ const Build=(()=>{
  if(type==='pot'){
  const i=owner.pots.findIndex((on,j)=>!on&&!pending(j));
  if(i<0){history.pop();put('buildHint','All plots fitted');return}
- if(Rig.fitted(owner)+draft.pots.length>=Rig.coverage(owner)){history.pop();put('buildHint','Buy light coverage in Grow → Equip first');return}
+ if(Rig.fitted(owner)+draft.pots.length>=Rig.coverage(owner)){history.pop();put('buildHint','Buy UV coverage in Tasks → Equip first');return}
  draft.pots.push(i);sel='p'+i;check();return
  }
  const list=units(),item=stored||{type,k:'item'+(++draft.serial),r:0,tint:0,fresh:true};
@@ -441,8 +445,13 @@ const Build=(()=>{
  if(grid){view.remove(grid);grid.geometry.dispose();grid.material.dispose()}
  const [left,right,back,front]=bounds,points=[];
  const line=(x,z,X,Z)=>points.push(new T.Vector3(x,.061,z),new T.Vector3(X,.061,Z));
- for(let x=Math.ceil(left);x<right;x++)line(x,back,x,front);
- for(let z=Math.ceil(back);z<front;z++)line(left,z,right,z);
+ function drawGrid(l,r,b,f){
+ for(let x=Math.ceil(l);x<=r;x++)line(x,b,x,f);
+ const offset=shop?.5:0;
+ for(let z=Math.ceil(b-offset)+offset;z<f;z++)line(l,z,r,z)
+ }
+ drawGrid(left,right,back,shop?4.32:front);
+ if(shop)for(let i=0;i<2;i++)if(Floor.depth(shop,i))drawGrid(i?0:-7,i?7:0,4.32,4.32+3*Floor.depth(shop,i));
  if(!shop)owner.pots.forEach((_,i)=>{
  const {x,z}=slotPose(i),a=x-1.28,b=x+1.28,c=z-1.06,d=z+1.06;
  line(a,c,b,c);line(b,c,b,d);line(b,d,a,d);line(a,d,a,c)

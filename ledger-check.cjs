@@ -9,7 +9,7 @@ const assert=require('node:assert/strict');
  await p.goto(require('url').pathToFileURL(__dirname+'/Kush County.html').href);
  await p.waitForSelector('#loading',{state:'hidden'});
  const click=s=>p.locator(s).first().click(),cmd=id=>click('[data-cmd="'+id+'"]');
- const shot=async name=>{await p.waitForTimeout(410);await p.screenshot({path:name+'.jpg',quality:92})};
+ const shot=async name=>{await p.waitForTimeout(410);await p.screenshot({path:require('node:path').join(__dirname,'screenshots',name+'.jpg'),quality:92})};
  await require('./legacy-save.cjs')(p);await click('#skip');await shot('studio');
  const get=()=>p.evaluate(()=>stashLedger());
  await p.evaluate(()=>{state.cash=10000;save();state.cash=NaN;save();add(NaN);purchase(undefined)});

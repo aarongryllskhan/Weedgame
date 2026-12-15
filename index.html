@@ -76,10 +76,10 @@
  <div id="fitPreview" hidden><strong id="fitTitle"></strong><span id="fitDetail"></span><div><button id="fitCancel" class="price">Cancel</button> <button id="fitCommit" class="price"></button></div></div>
  <div class="storeFoot"><button id="floorHint"></button><div>
  <button id="restock">Stock</button><button id="door">Open sign</button><button id="rush">Rush 60s</button>
- <button data-open="workshop">Workshop</button><button data-open="fldesign">Fittings</button><button data-open="flbook">Journal</button>
+ <button data-open="workshop">Workshop</button><button data-open="fldesign">Expand & fit</button><button data-open="flbook">Journal</button>
  </div></div>
 </div>
-<button id="visitor" hidden></button>
+<div id="visitor" aria-label="Customers at the door" hidden></div>
 <button id="marker"><span class="brush" id="strain"></span><b id="status"></b><i></i></button>
 <div id="popups" aria-live="polite"></div>
 <div id="bottom">
@@ -89,6 +89,7 @@
  <button data-supply="shop"><svg><use href="#drop"/></svg><span>Water<b id="waterLeft"></b></span></button>
  <button data-supply="shop"><svg viewBox="0 0 40 40"><ellipse cx="14" cy="23" rx="9" ry="14" transform="rotate(35 14 23)" fill="#be812a"/><ellipse cx="24" cy="17" rx="9" ry="14" transform="rotate(35 24 17)" fill="#b8eb46"/><path d="M19 22L27 10" stroke="#faffb1" stroke-width="4"/></svg><span>Seeds<b id="seedsLeft"></b></span></button>
  <button data-supply="stash"><svg viewBox="0 0 40 40"><path fill="#92dcd6" d="M5 2h30l-2 35H7z"/><path fill="#215045" d="M9 12h22v21H9z"/><path fill="#a8eb39" d="M12 27l3-7 7-5 6 9-4 6h-9z"/><path stroke="#ffdd32" stroke-width="4" d="M4 7h32"/></svg><span>Baggies<b id="bagsLeft"></b></span></button>
+ <button data-supply="rig"><svg viewBox="0 0 40 40"><path fill="#d79cff" stroke="#9157ed" stroke-width="2" d="M23 2 6 24h12l-3 14 19-23H22z"/></svg><span>Power<b id="powerUsed"></b></span></button>
  <button data-supply="league"><svg viewBox="0 0 40 40"><path fill="#ffae16" d="M2 26l5-13 13-9 10 6 7 17-9 9H10z"/><path fill="#ffed64" d="M4 24l7-12 9-6 5 9-5 9-9 5zm20 2 6-10 5 10-7 6z"/><path fill="#fffbc1" d="M8 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><span>Golden Nugs<b id="nugsLeft"></b></span></button>
 </div>
 <button id="prev" class="circle" aria-label="Previous planter"><svg><use href="#arrow"/></svg></button>
@@ -96,7 +97,7 @@
 <button id="next" class="circle" aria-label="Next planter"><svg><use href="#arrow"/></svg></button>
 </div>
 <nav>
-<button data-open="work"><svg><use href="#leaf"/></svg>Grow<b id="loose"></b></button>
+<button data-open="work"><svg><use href="#leaf"/></svg>Tasks<b id="loose"></b></button>
 <button data-open="shop"><svg><use href="#store"/></svg>Shop</button>
 <button data-open="sell"><svg><use href="#bag"/></svg><span id="tradeName">Sell</span></button>
 <button data-open="cartel"><svg><use href="#crown"/></svg>Empire</button>

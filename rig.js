@@ -1,6 +1,15 @@
 'use strict';
 const Rig=(()=>{
  const modes=[['Flow',2,1,1,0],['Sprint',3,1.55,0,0],['Heavy',3,.86,3,0],['Prism',3,1,0,25]];
+ // Power draw per rail, live growth multiplier, lamp colour and unlock level.
+ const profiles=[
+ {name:'Standard',draw:3,speed:1,tint:0xc375ff,level:1,desc:'Normal growth'},
+ {name:'Eco',draw:2,speed:.8,tint:0x43ebcf,level:1,desc:'20% slower • frees power'},
+ {name:'Pulse',draw:4,speed:1.3,tint:0x63b5ff,level:3,desc:'30% faster growth'},
+ {name:'Bloom',draw:5,speed:.9,tint:0xff63ac,level:6,desc:'10% slower • +1 bud'}
+ ];
+ const profile=r=>profiles[r?.uv]||profiles[0];
+ const lightDraw=r=>r.light<0?0:r.light===0?1:profile(r).draw*r.light;
  const runs=[['Quick',1,1],['Extended',5,2],['Overnight',24,4]];
  function room(i,legacy=false,first=false){
  const n=sites[i].cols*sites[i].rows;
@@ -17,7 +26,7 @@ const Rig=(()=>{
  const fitted=r=>r.pots.filter(Boolean).length;
  const coverage=r=>r.light<0?0:r.light===0?2:r.light*4;
  const power=r=>3+3*r.boxes+(r.layout?3*Build.extras('power',r.layout).length:0);
- const load=r=>(r.light<0?0:r.light===0?1:3*r.light)+(r.spot>=0?1:0)+r.racks.reduce((v,a)=>v+modes[a.mode][1]+Number(a.pump),0);
+ const load=r=>lightDraw(r)+(r.spot>=0?1:0)+r.racks.reduce((v,a)=>v+modes[a.mode][1]+Number(a.pump),0);
  const total=()=>state.rooms.reduce((n,r)=>n+(r?fitted(r):0),0);
  function effect(r,a,i){
  const [,draw,speed,bonus,quality]=modes[a?.mode||0],run=runs[r.run];
@@ -71,24 +80,49 @@ const Rig=(()=>{
  if(fitted(r)>=coverage(r)||r.light<0)return -1;
  return 60
  }
- function grid(){
+ function grid(tend=false){
  return '<div class="floorplan" style="--cols:'+sites[state.site].cols+'">'+slots().map((p,i)=>{
  const a=rack(i);
- return '<button data-cmd="spot-'+i+'" class="'+(i===selected?'chosen ':'')+(!installed(i)?'socket':a?'hydro':p.seed===null?'vacant':!p.water?'dry':p.progress>=1?'ripe':'growing')+'" title="Spot '+(i+1)+' • '+(!installed(i)?'No pot':plotStatus(p))+'">'+(!installed(i)?'–':p.seed===null?a?'H':'+':!p.water?'!':p.progress>=1?'✓':Math.floor(p.progress*100))+'</button>'
+ return '<button data-cmd="'+(tend?'pot':'spot')+'-'+i+'" class="'+(i===selected?'chosen ':'')+(!installed(i)?'socket':a?'hydro':p.seed===null?'vacant':!p.water?'dry':p.progress>=1?'ripe':'growing')+'" title="Spot '+(i+1)+' • '+(!installed(i)?'No pot':plotStatus(p))+'">'+(!installed(i)?'–':p.seed===null?a?'H':'+':!p.water?'!':p.progress>=1?'✓':Math.floor(p.progress*100))+'</button>'
  }).join('')+'</div>'
  }
  function needs(r,n){return load(r)+n>power(r)}
- function nextRail(r){return r.light<0?1:r.light===0?2:3}
+ function nextRail(r){return lightDraw({...r,light:r.light+1})-lightDraw(r)}
+ function lighting(r){
+ const draw=load(r),limit=power(r),spare=limit-draw,uv=profile(r);
+ const railLoad=lightDraw(r);
+ let html='<div class="powerReadout" style="--uv:#'+uv.tint.toString(16)+'">'+
+ '<div class="spread"><h2>⚡ '+draw+' / '+limit+' power</h2><b>'+spare+' free</b></div>'+
+ '<div class="meter watts"><i style="width:'+100*draw/limit+'%"></i></div>'+
+ '<small>UV lights '+railLoad+'   •   Hydro '+(draw-railLoad-Number(r.spot>=0))+'   •   Spotlight '+Number(r.spot>=0)+'</small></div>';
+ html+=row('UV coverage • '+fitted(r)+' / '+coverage(r)+' used',r.light>0?r.light+(r.light===1?' rail':' rails')+' • 4 pots per rail':r.light===0?'Starter lamp • 2 pots':'Install a starter lamp first',btn('Pots','tab-1'));
+ if(coverage(r)<r.pots.length){
+ const need=nextRail(r),cost=r.light<0?65:120;
+ html+=row(r.light<0?'Starter lamp':r.light===0?'Upgrade to a UV rail':'Add a UV rail','Lights '+Math.min(r.pots.length,coverage({...r,light:r.light+1}))+' total • +'+need+' power',btn(need>spare?'Need '+(need-spare)+' power':fmt(cost),'rig-light',need>spare||state.cash<cost))
+ }
+ html+=row('Power cabinet','Adds 3 power to this room',btn('Add $260','rig-box',state.cash<260));
+ html+=title('UV mode • '+(r.light>0?uv.name:'Needs a rail'));
+ html+='<div class="lightChoices">'+profiles.map((mode,i)=>{
+ const required=load({...r,uv:i})-limit;
+ const locked=r.light<1?'Rail required':playerLevel()<mode.level?'Level '+mode.level:required>0?'Need '+required+' more power':'';
+ return '<button style="--uv:#'+mode.tint.toString(16)+'" data-cmd="rig-uv'+i+'" aria-pressed="'+(uv===mode&&r.light>0)+'" '+(locked?'disabled':'')+'><b>'+mode.name+'</b><small>'+mode.desc+'</small><strong>'+(locked||mode.draw*r.light+' power')+'</strong></button>'
+ }).join('')+'</div>';
+ return html+'<p>Switch modes any time. Bloom must cover at least 75% of a plant’s growth for the bonus. Glowing floor bars show spare UV spaces. You can fit the pot anywhere.</p>'
+ }
  function info(){
  const r=get(),i=selected,a=rack(i),p=slots()[i],left=pair(i),q=quote(r);
  const plant=strains[state.active],v=effect(r,a,i);
  const button=(name,key,price,off=false)=>btn(name+(price?' '+fmt(price):''),'rig-'+key,off||state.cash<price);
- const draw=load(r),budget=power(r);
- let h=spread(Empire.siteName(state.site),fmt(state.cash))+'<div class="notice">'+fitted(r)+' plots • '+coverage(r)+' lit spaces<span>Power '+draw+' / '+budget+'</span></div>'+grid();
- h+=row('Socket '+(i+1)+' • '+(a?'Hydro '+(a.left+1)+' + '+(a.left+2):installed(i)?'Soil pot':'Bare floor'),!installed(i)?'Needs a pot and lamp coverage':plotStatus(p),installed(i)?btn('Grow','work'):cost(r,i)<0?btn('Light first','rig-light',true):button('Pot','pot',60));
- const lightCost=r.light<0?65:120;
- if(coverage(r)<r.pots.length)h+=row(r.light<0?'Starter lamp':r.light===0?'Wide rail':'Extra rail',(r.light<0?'Lights two spaces':r.light===0?'Replace starter • lights four':'+4 lit spaces')+' • +'+nextRail(r)+' power',button(needs(r,nextRail(r))?'Power first':'Buy','light',lightCost,needs(r,nextRail(r))));
- h+=row('Power cabinet','+3 power for this room • '+(budget-draw)+' spare',button('Add','box',260));
+ let h=spread(Empire.siteName(state.site),fmt(state.cash))+'<div class="tabs">'+['Power','Pots & hydro','Cycles'].map((t,i)=>filterButton(t,'tab-'+i,tab===i)).join('')+'</div>';
+ if(tab===0){
+ h+=lighting(r);
+ if(q.n)h+=row('Fit remaining sockets',q.n+' pots • '+q.rails+' UV rail'+(q.rails===1?'':'s')+' • '+q.boxes+' power cabinet'+(q.boxes===1?'':'s'),button('Fit all','fit',q.cost));
+ return h
+ }
+ h+=grid();
+ if(tab===1){
+ h+=row('Socket '+(i+1)+' • '+(a?'Hydro '+(a.left+1)+' + '+(a.left+2):installed(i)?'Soil pot':'Bare floor'),!installed(i)?'Needs a pot and lamp coverage':plotStatus(p),installed(i)?btn('Tasks','work'):cost(r,i)<0?btn('UV lights','tab-0'):button('Pot','pot',60));
+
  if(a){
  const current=modes[a.mode];
  h+=title('Hydroponics • linked pair');
@@ -102,20 +136,26 @@ const Rig=(()=>{
  h+='<p>Linked pots share a strain, a tank and a growth mode. Refill takes 12s. A watering hand refills an empty rack in 5s.</p>'
  }
  h+=row('Spotlight • +15 quality',r.spot>=0?'On socket '+(r.spot+1)+' • tap again to store':'One socket • +1 power',button(r.spot===i?'Store':r.ownsSpot?'Assign':'Buy','spot',r.ownsSpot?0:120,!installed(i)||r.spot<0&&needs(r,1)));
+ return h
+ }
  h+=title('Next cycle • '+plant.name);
  h+='<div class="filters">'+runs.map(([label],j)=>filterButton(label,'rig-run'+j,r.run===j)).join('')+'</div>';
- h+=row(clockLabel(duration(state.active)/v.speed)+' • '+((qty(state.active)+v.bonus+Math.floor(state.league.levels[2]/2))*v.mult*(boosted('double')?2:1))+' buds','Per plant before feed • '+(capacity()-used())+' storage free',v.quality?'+'+v.quality+' quality':'');
+ h+=row(clockLabel(duration(state.active)/v.speed/profile(r).speed)+' • '+((qty(state.active)+v.bonus+Number(r.uv===3)+Math.floor(state.league.levels[2]/2))*v.mult*(boosted('double')?2:1))+' buds','Per plant before feed • '+(capacity()-used())+' storage free',v.quality?'+'+v.quality+' quality':'');
  h+='<p>Room schedule, mode and spotlight apply to the next planting. Active plants keep their settings. Extended takes 5× as long for 2× yield. Overnight takes 24× for 4× yield.</p>';
- if(q.n)h+=row('Fit remaining sockets',q.n+' pots • '+q.rails+' wide rails • '+q.boxes+' power cabinets',button('Fit all','fit',q.cost));
  return h
  }
  function change(key){
  const r=get(),i=selected,a=rack(i),left=pair(i);
  const free=n=>!needs(r,n);
  switch(key){
+ case 'uv0':case 'uv1':case 'uv2':case 'uv3':{
+ const uv=Number(key.slice(2));
+ if(r.light<1||playerLevel()<profiles[uv].level||load({...r,uv})>power(r))return;
+ r.uv=uv;toast(profiles[uv].name+' • '+load(r)+' / '+power(r)+' power');break
+ }
  case 'pot':if(cost(r,i)!==60||!purchase(60))return;r.pots[i]=true;break;
  case 'box':if(!purchase(260))return;r.boxes++;break;
- case 'light':if(coverage(r)>=r.pots.length||!free(nextRail(r))||!purchase(r.light<0?65:120))return;r.light++;break;
+ case 'light':if(coverage(r)>=r.pots.length||!free(nextRail(r))||!purchase(r.light<0?65:120))return;r.light++;toast('UV online • '+coverage(r)+' lit spaces');break;
  case 'spot':if(!installed(i)||r.spot<0&&!free(1)||!r.ownsSpot&&!purchase(120))return;r.ownsSpot=true;r.spot=r.spot===i?-1:i;break;
  case 'rack':if(left<0||!free(2)||!purchase(900))return;r.racks.push({left,repeat:true,pump:false,tank:4,mode:0,due:0});break;
  case 'water':if(!a||a.due||a.pump||a.tank===4||state.supply.water<4-a.tank)return;state.supply.water-=4-a.tank;a.due=state.seconds+12;break;
@@ -134,5 +174,5 @@ const Rig=(()=>{
  }
  sound('grow')
  }
- return {room,setup,get,total,installed,rack,fitted,effect,load,power,coverage,canPlace,plan,refill,info,change,grid,quote,modes,runs}
+ return {profile,room,setup,get,total,installed,rack,fitted,effect,load,power,coverage,canPlace,plan,refill,info,change,grid,quote,modes,runs}
 })();
