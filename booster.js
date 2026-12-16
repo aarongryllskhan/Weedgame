@@ -68,6 +68,7 @@ const Booster=(()=>{
  }
  function crinkle(){
  sound('cut');
+ const audio=Feedback.audio;
  if(!state.sound||!audio)return;
  const n=Math.floor(.34*audio.sampleRate),buffer=audio.createBuffer(1,n,audio.sampleRate),data=buffer.getChannelData(0);
  for(let i=0;i<n;i++)data[i]=(Math.random()-.5)*.47*(1-i/n)*(.25+.75*Math.sin(i*.003)**4);

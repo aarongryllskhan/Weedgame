@@ -16,7 +16,7 @@ const people=[
  ['Mo','Barber',2,2,'Show me the good stuff.','Fresh cut today?','See you next week!'],
  ['Kit','Florist',1,1,'Got any fresh flowers?','Any new colours?','Beautiful!']
 ];
-function portrait(i){
+function portrait(i,sad=false){
  const [skin,hair,coat,style]=[
  ['#b76640','#322030','#eaaa21','beanie'],['#e79f7f','#3ce8d5','#b565f8','buns'],
  ['#cd774a','#ebe2d1','#218798','cap'],['#9f503c','#ff5373','#3477ca','hawk'],
@@ -51,7 +51,7 @@ function portrait(i){
  <path fill="white" d="M63 89L93 95Q80 116 63 89ZM112 94L141 86Q130 115 112 94Z"/>
  <path d="M81 95v4M125 94v4M62 79L92 85M113 84L141 75M101 92L96 110 109 108" fill="none"/>
  ${glasses?'<path fill="#262239" d="M49 81L99 86 146 79 139 104 116 107 101 93 88 108 61 105Z"/><path stroke="#76eff5" stroke-width="4" d="M64 98l10-10m3 12l10-10m31 10l12-12"/>':''}
- <path fill="#ffedba" class="mouth" d="M81 125L124 120Q112 144 81 125Z"/>
+ ${sad?'<path fill="none" stroke-width="6" d="M80 134Q98 112 123 131"/><path fill="#83ddff" stroke-width="3" d="M134 104q-16 21 0 20 13 0 0-20Z"/>':'<path fill="#ffedba" class="mouth" d="M81 125L124 120Q112 144 81 125Z"/>'}
  <g fill="${coat}">${hat}</g>
  <path d="M52 113q-12 18 5 20" stroke="#ffc32f" fill="none"/>
  </g></svg>`

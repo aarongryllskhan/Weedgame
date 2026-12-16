@@ -23,7 +23,7 @@ function simulate({plan,sessions,seed,month=false,storage=false}){
  const signaturesOwned=()=>s.owned.slice(finch,finch+6).filter(Boolean).length;
  const milestones={},timeline=[],minutes=()=>Math.round(wall/60);
  const mark=(name,ok)=>{if(ok&&milestones[name]==null)milestones[name]=minutes()};
- const stats=()=>({hours:wall/3600,...(month?{day:Math.ceil(wall/86400),highMinutes:high/2,blockedMinutes:blocked/2,activeMinutes:Math.round(active/60),mixes:s.co.discoveries,cards:Object.keys(s.cards.owned).length,packs:s.cards.opened,signatures:signaturesOwned(),missingSignatures:signatures.filter((_,i)=>!s.owned[finch+i]).map(a=>a[0]),editions:s.owned.slice(seasonalStart,seasonalStart+4).filter(Boolean).length,research:s.co.research.length,stores:s.legal.branches.filter(Boolean).length,properties:s.lots.filter(Boolean).length,depots:u.depots,warehouse:u.warehouse||0,cleared:u.cleared||0}:{}),level:playerLevel(),sold:s.sold,cash:s.cash,earned:s.earned,
+ const stats=()=>({hours:wall/3600,...(month?{day:Math.ceil(wall/86400),highMinutes:high/2,blockedMinutes:blocked/2,activeMinutes:Math.round(active/60),mixes:s.co.discoveries,cards:Object.keys(s.cards.owned).length,packs:s.cards.opened,signatures:signaturesOwned(),missingSignatures:signatures.filter((_,i)=>!s.owned[finch+i]).map(a=>a[0]),editions:s.owned.slice(seasonalStart,seasonalStart+4).filter(Boolean).length,research:s.co.research.length,stores:s.legal.branches.filter(Boolean).length,properties:Empire.propertyCount(s),depots:u.depots,warehouse:u.warehouse||0,cleared:u.cleared||0}:{}),level:playerLevel(),sold:s.sold,cash:s.cash,earned:s.earned,
   districts:s.district+1,seeds:shopSeeds.filter(Empire.canBuy).length,harvests:s.picked,
   press:pressSize(),crew:['packer','waterer','crew','shop'].map(Empire.tier).join(''),
   gear:s.co.gear.slice(),pots:totalPlots(),stock:used(),capacity:capacity(),license:s.dual,
@@ -78,12 +78,12 @@ function simulate({plan,sessions,seed,month=false,storage=false}){
  }
  function runShop(){
   const f=s.floorData[1];
-  if(!s.legal.clerk||!f?.kit[3]||f.guests.length||f.rush||wall<nextCase||signaturesOwned()===6)return 0;
+  if(!s.legal.clerk||!f?.kit[3]||f.guests.length||wall<nextCase||signaturesOwned()===6)return 0;
   const b=s.legal.branches[0],ids=Object.keys(b.stock).filter(id=>b.stock[id].n>=4);
   if(!ids.length&&f.stock.length<8)return 0;
   Floor.show(1);
   for(const id of ids)Floor.command('flfill',+id);
-  if(f.stock.length)$('rush').onclick();
+  if(f.stock.length&&!f.open)$('door').click();
   Floor.hide();nextCase=wall+130;return 8
  }
  function shopRun(){

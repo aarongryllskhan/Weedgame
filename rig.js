@@ -84,7 +84,7 @@ const Rig=(()=>{
  function grid(tend=false){
  return '<div class="floorplan" style="--cols:'+sites[state.site].cols+'">'+slots().map((p,i)=>{
  const a=rack(i);
- return '<button data-cmd="'+(tend?'pot':'spot')+'-'+i+'" class="'+(i===selected?'chosen ':'')+(!installed(i)?'socket':a?'hydro':p.seed===null?'vacant':!p.water?'dry':p.progress>=1?'ripe':'growing')+'" title="Spot '+(i+1)+' • '+(!installed(i)?'No pot':plotStatus(p))+'">'+(!installed(i)?'–':p.seed===null?a?'H':'+':!p.water?'!':p.progress>=1?'✓':Math.floor(p.progress*100))+'</button>'
+ return '<button data-cmd="'+(tend?'pot':'spot')+'-'+i+'" class="'+(i===selected?'chosen ':'')+(!installed(i)?'socket':a?'hydro':p.seed===null?'vacant':!p.water?'dry':p.progress>=1?'ripe':'growing')+'" title="Spot '+(i+1)+' • '+(!installed(i)?'No pot':plotStatus(p))+'">'+(!installed(i)?'–':p.seed===null?a?'H':'+':!p.water?'💧':p.progress>=1?'✓':Math.floor(p.progress*100))+'</button>'
  }).join('')+'</div>'
  }
  function needs(r,n){return load(r)+n>power(r)}
@@ -120,13 +120,13 @@ const Rig=(()=>{
  }
  let h=spread(Empire.siteName(state.site),fmt(state.cash))+'<div class="tabs">'+['Power','Pots & hydro','Cycles'].map((t,i)=>filterButton(t,'tab-'+i,tab===i)).join('')+'</div>';
  if(tab===0){
- h+=lighting(r);
+ h+=lighting(r)+Empire.expansion();
  if(q.n)h+=row('Fit remaining sockets',q.n+' pots • '+q.rails+' UV rail'+(q.rails===1?'':'s')+' • '+q.boxes+' power cabinet'+(q.boxes===1?'':'s'),button('Fit all','fit',q.cost));
  return h
  }
  h+=grid();
  if(tab===1){
- h+=row('Socket '+(i+1)+' • '+(a?'Hydro '+(a.left+1)+' + '+(a.left+2):installed(i)?'Soil pot':'Bare floor'),!installed(i)?'Needs a pot and lamp coverage':plotStatus(p),installed(i)?btn('Tasks','work'):cost(r,i)<0?btn('UV lights','tab-0'):button('Pot','pot',60));
+ h+=row('Socket '+(i+1)+' • '+(a?'Hydro '+(a.left+1)+' + '+(a.left+2):installed(i)?'Soil pot':'Bare floor'),!installed(i)?'Needs a pot and lamp coverage':plotStatus(p),installed(i)?btn('Grow','work'):cost(r,i)<0?btn('UV lights','tab-0'):button('Pot','pot',60));
 
  if(a){
  const current=modes[a.mode];

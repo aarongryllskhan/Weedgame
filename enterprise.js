@@ -120,36 +120,14 @@ const badges=[
 ];
 function title(text){return '<h3>'+text+'</h3>'}
 function link(label,dest){return btn(label,'go-'+dest,false,'hubLink')}
-// Preview the next purchase or seed at its actual gate, even between long district goals.
-function nextMilestone(level){
- let next;
- function consider(lv,name){
- if(lv>level&&(!next||lv<next.lv))next={lv,name}
- }
- for(const id of shopGear)if(!state.items[id])consider(upgrades[id][3],upgrades[id][0]);
- for(const id of employees){
- const offer=Empire.promotion(id);
- if(offer)consider(offer.level,upgrades[id][0]+' rank '+(Empire.tier(id)+1))
- }
- const press=nextPress();
- if(press)consider(press.level,'Press • '+press.size+' per pull');
- equipment.forEach((id,i)=>{
- const offer=spareOffer(i);
- if(offer)consider(offer.level,upgrades[id][0]+' parts')
- });
- for(const id of shopSeeds)if(!state.owned[id]&&strains[id].level>level){
- consider(strains[id].level,strains[id].name+' • Sales goal required');break
- }
- consider(150,'Prestige • Own all districts');
- return next?'Level '+next.lv+' • '+next.name:''
-}
+const item=(label,desc,cmd,symbol)=>'<button class="businessItem" data-cmd="'+cmd+'">'+icon(symbol)+'<span>'+label+'<small>'+desc+'</small></span><b>›</b></button>';
 function hq(){
  const s=state,c=s.co,l=playerLevel(),v=stashLedger();
- const item=(label,desc,cmd,symbol)=>'<button class="businessItem" data-cmd="'+cmd+'">'+icon(symbol)+'<span>'+label+'<small>'+desc+'</small></span><b>›</b></button>';
  let h=spread('Level '+l,c.rep+' reputation')+'<div class="meter"><i style="width:'+levelProgress(l)+'%"></i></div><small>'+(xpForLevel(l+1)-c.xp).toLocaleString('en-US')+' XP to level '+(l+1)+'</small>';
- h+='<div class="tabs">'+['Today','Upgrades','Collection'].map((label,i)=>'<button class="tab '+(i===tab?'':'off')+'" data-cmd="tab-'+i+'">'+label+'</button>').join('')+'</div>';
+ h+='<div class="tabs">'+['Today','Upgrades'].map((label,i)=>'<button class="tab '+(i===tab?'':'off')+'" data-cmd="tab-'+i+'">'+label+'</button>').join('')+'</div>';
  if(tab===0){
- const next=nextMilestone(l);if(next)h+='<p>'+next+'</p>';
+ h+=item('Story jobs',s.goal+' of '+goals.length+' complete • '+(goals[s.goal]?.[0]||'County legend'),'go-goals','target');
+ h+=item('Print House',s.printHouse.job?.done?'Collect your stamps':'Timed jobs • Earn menu colours','go-print','leaf');
  if(eventActive(c.event))h+=row(...businessEvents[c.event],clockLabel(c.eventEnd-s.seconds));
  if(Empire.legal()){
  if(v.farms)h+=item('Send stock',v.farms+' packed at your farms','from-'+s.site,'bag');
@@ -160,28 +138,33 @@ function hq(){
  h+=item('Customer orders',stock()+' pouches available for contracts','go-orders','bag')
  }
  h+=item('Statistics','Sales, customers and harvests','go-reports','cash');
- h+=item('Trading cards',Object.keys(s.cards.owned).length+' / 30 collected • '+(s.cards.opening?'Resume opening':s.cards.packs+' sealed packs'),'go-cards','crown');
- h+=item('Workshop','Make products and buy accessories','go-workshop','gear');
+ h+=item('Make products','Turn packed stock into new products','go-workshop','gear');
+ h+=item('Accessories','Buy glass, grinders and papers','go-accessories','store');
  if(Empire.street())h+=item('Collector tins','Turn four pouches into a premium tin','go-studio','leaf')
  }else if(tab===1){
  h+=item('Employees','Hire, train and manage your crew','go-staff','house');
  h+=item('Merge equipment','Combine spare gear for stronger bonuses','go-gear','gear');
  h+=item('Research','Spend stars on permanent improvements','go-research','leaf');
- h+=item('Properties',s.lots.filter(Boolean).length+' owned • Visit or expand','places','house');
+ h+=item('Properties',Empire.propertyCount(s)+' owned • Visit or expand','places','house');
  h+=item('Room decor','Display cards and choose your lighting','go-decor','store');
  h+=item('Prestige','Permanent sales bonus • Level 150','go-prestige','crown')
- }else{
- h+=item('Trading cards',Object.keys(s.cards.owned).length+' / 30 • View album or open boosters','go-cards','crown');
- h+=item('Strain badges',badgeCount()+' earned • Seed collection','go-book','leaf');
- h+=item('Genetics',l<8?'Unlock mixing at level 8':'Combine two varieties to find new strains','go-genes','gear');
- h+=item('Achievements','Collect milestone rewards','go-badges','target');
- h+=item('Rivals','Compare your business with competitors','go-rivals','cash');
- h+=item('League','Daily jobs and seasonal prizes','go-league','crown')
  }
  return h
 }
+function collection(){
+ const s=state,l=playerLevel();
+ let h=spread('Your collection',badgeCount()+' badges');
+ h+=item('Trading cards',Object.keys(s.cards.owned).length+' / 30 • '+(s.cards.opening?'Resume opening':s.cards.packs+' sealed packs'),'go-cards','crown');
+ h+=item('Strain badges',badgeCount()+' earned • Seed collection','go-book','leaf');
+ h+=item('Mixing desk',l<8?'Unlocks at level 8':s.co.discoveries+' / 256 mixes • Improve your traits','go-genes','gear');
+ h+=item('Achievements','Collect milestone rewards','go-badges','target');
+ h+=item('Rivals','Compare your business with competitors','go-rivals','cash');
+ h+=item('League','Daily jobs and seasonal prizes','go-league','crown')
+ return h
+}
 let parentA=0,parentB=1,page=0,category=-1,rankBy=0;
-const discoveryFee=()=>Math.ceil((1500+state.co.discoveries**2*140)*(research(4)?.5:1));
+// Six times the two parent seed prices. Research halves the one-time discovery fee.
+const discoveryFee=()=>6*(Empire.seedPrice(parentA)+Empire.seedPrice(parentB))*(research(4)?.5:1);
 function genes(){return Empire.genes()}
 function book(){
  const ids=strains.flatMap((s,i)=>state.owned[i]&&(category===-1||s.rarity===category)?[i]:[]);
@@ -196,19 +179,26 @@ function book(){
  if(pages>1)html+='<div class="tabs">'+btn('Prev','prevpage',!page)+(page+1)+' / '+pages+btn('Next','nextpage',page+1>=pages)+'</div>';
  return html+link('Combine strains','genes')
 }
+function tinQuote(id){
+ const raw=Math.round(rate(id)*4*(state.co.quality[id]??1));
+ return {raw,price:Math.round(raw*(research(3)?2:1.5))}
+}
 function studio(){
  let html=spread('Collector tins',state.co.products.length+' ready')+'<p>Turn four packed buds into a collectible tin. Each visitor can buy a tin. Your sales clerk handles them too.</p>';
- for(let i=0;i<state.stock.length;i++)if(state.stock[i]>=4)html+=row(strains[i].name,state.stock[i]+' packed',btn('Make tin','craft-'+i,playerLevel()<2));
+ for(let i=0;i<state.stock.length;i++)if(state.stock[i]>=4){
+ const {raw,price}=tinQuote(i);
+ html+=row(strains[i].name+' × 4',fmt(raw)+' in flower → '+fmt(price)+' tin • +'+fmt(price-raw),btn('Make tin','craft-'+i,playerLevel()<2))
+ }
  if(playerLevel()<2)html+='<p>Processing opens at level 2.</p>';
  if(!state.stock.some(q=>q>=4))html+='<p>Pack four of one strain to start.</p>';
  for(const tin of state.co.products.slice(0,6))html+=row(strains[tin.seed].name+' tin','Ready for a visitor',fmt(tin.price));
- return html+link('Workshop','workshop')+link('Customers','sell')
+ return html+link('Make products','workshop')+link('Customers','sell')
 }
 function tinSale(index){
  if(!state.co.products.length||!state.queue.length)return;
  const tin=state.co.products.shift(),person=state.queue.splice(index,1)[0];
  Records.sale(tin.price);add(tin.price);state.visits[person]++;state.sold+=4;state.co.rep+=2;state.co.xp+=12;visitor=0;
- return {person,n:4,amount:tin.price}
+ return {person,n:4,amount:tin.price,mood:CustomerRep.doorResult(person)}
 }
 function request(i){
  const vip=i===2,n=[4,8,16][i],seed=(state.co.orders+i)%3;
@@ -285,7 +275,8 @@ function prestigePage(){
 function doPrestige(){
  if(state.district<7||playerLevel()<150)return;
  const old=state;
- state=fresh();state.tour=7;state.cards=old.cards;state.owned=old.owned;state.league=old.league;
+ state=fresh();state.tour=7;state.cards=old.cards;state.printHouse=old.printHouse;state.mixRanks=old.mixRanks;state.owned=old.owned;state.league=old.league;
+ if(!state.printHouse.job?.done)delete state.printHouse.job;
  state.sound=old.sound;state.still=old.still;state.quality=old.quality;prepare();
  for(const k of ['research','badges','discoveries','seasonClaimed','races'])state.co[k]=old.co[k];
  state.co.prestige=old.co.prestige+1;
@@ -293,7 +284,7 @@ function doPrestige(){
  function progressOfOld(job){return Math.min(job.n,(old[job.id]??old.league[job.id])-job.start)}
  selected=6;Yard.reset();closePanel();burst(50,true)
 }
-const enterprisePanels={hq:['Business',hq],genes:['Genetics',genes],book:['Seed collection',book],orders:['Orders',orders],studio:['Processing',studio],research:['Research',researchTree],gear:['Merge gear',gearPage],staff:['Employees',team],decor:['Decor',decorations],badges:['Awards',awards],rivals:['Rivals',rankings],prestige:['Prestige',prestigePage],confirm:['New dynasty',()=>'<p>Reset the business and take the permanent sales bonus? This cannot be undone.</p>'+link('Keep playing','hq')+btn('Confirm prestige','restart',false,'danger')]};
+const enterprisePanels={collection:['Collection',collection],hq:['Business',hq],genes:['Mixing desk',genes],book:['Seed collection',book],orders:['Orders',orders],studio:['Processing',studio],research:['Research',researchTree],gear:['Merge gear',gearPage],staff:['Employees',team],decor:['Decor',decorations],badges:['Awards',awards],rivals:['Rivals',rankings],prestige:['Prestige',prestigePage],confirm:['New dynasty',()=>'<p>Reset the business and take the permanent sales bonus? This cannot be undone.</p>'+link('Keep playing','hq')+btn('Confirm prestige','restart',false,'danger')]};
 
 function businessAction(what,id,n){
  if(what==='go'&&id==='floor'){Floor.show();return}
@@ -305,7 +296,7 @@ function businessAction(what,id,n){
  case 'prevpage':page=Math.max(0,page-1);break;
  case 'craft':
  if(playerLevel()>=2&&state.stock[n]>=4){
- c.products.push({seed:n,price:Math.round(rate(n)*4*(c.quality[n]??1)*(research(3)?2:1.5))});
+ c.products.push({seed:n,price:tinQuote(n).price});
  state.stock[n]-=4;c.xp+=4;sound('cut')
  }break;
  case 'tin':

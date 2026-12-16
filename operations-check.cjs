@@ -13,11 +13,11 @@ const assert=require('node:assert/strict');
  await p.goto(require('url').pathToFileURL(__dirname+'/Kush County.html').href);
  await ready();await tap('#skip');
  await p.evaluate(()=>{for(let i=0;i<18;i++)arrive();update()});
- assert.equal(await p.locator('[data-guest]').count(),11);
+ assert.equal(await p.locator('[data-guest]').count(),6);
  assert.equal(await p.locator('#visitor').evaluate(el=>getComputedStyle(el).animationDuration),'10s');
  await shot('knocks');
  await tap('[data-guest="4"]');assert.equal(await p.evaluate(()=>visitor),4);await tap('#close');
- await tap('[data-guest="10"]');assert.equal(await p.evaluate(()=>visitor),10);await tap('#close');
+ await tap('[data-guest="5"]');assert.equal(await p.evaluate(()=>visitor),5);await tap('#close');
  assert.deepEqual(await p.evaluate(()=>{
  state.queue=[0];state.stock[0]=12;state.stock[1]=1;
  for(let i=0;i<2;i++){serve(0,0,1);state.queue=[0]}
@@ -58,7 +58,7 @@ const assert=require('node:assert/strict');
  }),[180,4,5,5,5,5,5,5,6,5]);
  await p.reload();await ready();
  assert.deepEqual(await p.evaluate(()=>[mastery(0),Rig.get().uv]),[5,3]);
- await tap('#hq');await cmd('tab-2');await cmd('go-book');await shot('strain-badges');
+ await tap('#collection');await cmd('go-book');await shot('strain-badges');
  assert.equal(await p.locator('.medals .earned').count(),5);
  await tap('#close');await p.evaluate(()=>{state.queue=[];state.nextVisit=state.seconds+50;Rig.change('uv0')});
  await p.evaluate(()=>{command('buy-tapWater');Rig.change('fit');state.supply.seeds[0]=10;for(const s of slots())place(s);state.supply.water=30;state.still=false;state.stock[1]=4;state.stock[0]=5});

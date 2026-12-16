@@ -7,6 +7,7 @@ const Build=(()=>{
   locker:['Stock locker',240,1.68,.92,'Farm','+20 farm storage'],
   power:['Power box',260,1.18,.88,'Farm','+3 room power'],
   display:['Sales shelf',180,2.18,1.04,'Shop','+2 display slots'],
+  cases:['Case rack',900,2.18,1.04,'Shop','Bulk display'],
   sofa:['Velvet sofa',135,2.7,1.26,'Furniture','Two seats'],
   chair:['Armchair',70,1.35,1.33,'Furniture','Lounge seat'],
   table:['Coffee table',55,1.7,.96,'Furniture','With magazines'],
@@ -16,10 +17,10 @@ const Build=(()=>{
   arcade:['Arcade',320,1.22,1.02,'Decor','Retro cabinet'],
   stereo:['Hi-fi',95,1.08,.78,'Decor','Twin drivers']
  };
- const vaultScale=()=>[1,1.03,1.29,1.44][state.site%4];
+ const vaultScale=()=>[1,1.03,1.29,1.44][Empire.shell(state.site)];
  function builtIn(k){
  const {cols,rows}=sites[state.site];
- if(k==='vault')return stockPose(k,0,-[4,6.86,8.42,12.46][state.site%4]);
+ if(k==='vault')return stockPose(k,0,-[4,6.86,8.42,12.46][Empire.shell(state.site)]);
  if(k==='bed')return stockPose(k,-6.92,-1.15);
  if(k==='office')return {...stockPose(k,6.99,-1.4),r:3};
  if(k==='stool')return stockPose(k,6.66,.78);
@@ -70,7 +71,7 @@ const Build=(()=>{
  const m=vaultScale();
  list.push(unit(pose('vault',l),'Cash, buds & baggies',6.34*m,1.76*m));
  for(const k of ['suppliesL','suppliesR'])list.push(unit(pose(k,l),'Supply shelf',3.4,.84));
- if(state.site%4===0&&!Empire.licensed())list.push(unit(pose('bed',l),'Bed',2.26,4.52),unit(pose('office',l),'Writing desk',3.24,1.53),unit(pose('stool',l),'Desk stool',1.04,1.04));
+ if(Empire.shell(state.site)===0&&!Empire.licensed())list.push(unit(pose('bed',l),'Bed',2.26,4.52),unit(pose('office',l),'Writing desk',3.24,1.53),unit(pose('stool',l),'Desk stool',1.04,1.04));
  Rig.get().pots.forEach((has,i)=>{
  if(!has&&!l.pots?.includes(i))return;
  const a=Rig.rack(i);if(a&&a.left!==i)return;
@@ -93,8 +94,8 @@ const Build=(()=>{
  const r=[];
  for(const dir of [-1,1]){
  const extension=3*Floor.depth(f,+(dir>0));
- if(extension<9)r.push({x:dir*3.5,z:8.82+extension/2,w:7,d:9-extension});
- r.push({x:dir*8.5,z:8.82,w:3,d:9});
+ if(extension<18)r.push({x:dir*3.5,z:13.32+extension/2,w:7,d:18-extension});
+ r.push({x:dir*8.5,z:13.32,w:3,d:18});
  if(extension)r.push({x:dir*6.96,z:4.5+extension/2,w:.25,d:extension});
  r.push({x:dir*6.87,z:-.68,w:.56,d:3.9});
  if(f.kit[dir<0?9:10])r.push({x:dir*8.5,z:-2,w:3,d:1.1});
@@ -171,6 +172,24 @@ const Build=(()=>{
  empty.forEach((i,j)=>spots.push({...vacant[j],k:'p'+i}));
  return spots
  }
+ // Keep the first eight grid centres, crops and wall fixtures fixed. Move front
+ // furniture into the new apron only when it blocks an added square.
+ function extendHome(){
+ const l=Rig.get().layout;if(!l)return true;
+ const front=Array.from({length:4},(_,i)=>unit(slotPose(8+i),'',2.56,2.12));
+ const list=units(l,false),moves=[];
+ for(const u of list){
+ if(!front.some(q=>collide(u,q)))continue;
+ if(/^p\d+$/.test(u.k))return false;
+ u.z+=3;moves.push(u)
+ }
+ if(moves.some(u=>u.z+u.d/2>7.98||front.some(q=>collide(u,q))||list.some(q=>q!==u&&collide(u,q))))return false;
+ for(const u of moves){
+ if(u.extra)l.items.find(a=>a.k===u.k).z=u.z;
+ else l.poses[u.k]={k:u.k,x:u.x,z:u.z,r:u.r}
+ }
+ return true
+ }
  function validate(){
  const list=units();
  for(let i=0;i<list.length;i++){
@@ -181,7 +200,7 @@ const Build=(()=>{
  if(shop){
  if(list.some(u=>barriers(shop).some(b=>collide(u,b))))return 'Leave space by the wall shelves';
  if(!paths(shop,draft,list))return 'Keep the door and rings clear for people';
- if(Floor.count(shop)>Floor.baseSize(shop)+2*extras('display').length)return 'Return stock before storing this shelf'
+ if(Floor.count(shop)>Floor.size(shop,draft))return 'Return stock before storing this shelf'
  }else{
  const pads=sockets(list);
  if(!pads)return 'Keep the pot squares clear';
@@ -220,7 +239,7 @@ const Build=(()=>{
  if(type==='pot'){
  const i=owner.pots.findIndex((on,j)=>!on&&!pending(j));
  if(i<0){history.pop();put('buildHint','All plots fitted');return}
- if(Rig.fitted(owner)+draft.pots.length>=Rig.coverage(owner)){history.pop();put('buildHint','Buy UV coverage in Tasks → Equip first');return}
+ if(Rig.fitted(owner)+draft.pots.length>=Rig.coverage(owner)){history.pop();put('buildHint','Buy UV coverage in Grow → Power first');return}
  draft.pots.push(i);sel='p'+i;check();return
  }
  const list=units(),item=stored||{type,k:'item'+(++draft.serial),r:0,tint:0,fresh:true};
@@ -233,7 +252,16 @@ const Build=(()=>{
  if(shop&&barriers(shop).some(b=>collide(b,p)))continue;
  possible.push(p)
  }
- possible.sort((a,b)=>Math.hypot(a.x-pan.x,a.z-pan.z-2)-Math.hypot(b.x-pan.x,b.z-pan.z-2));
+ // Give the aisle some breathing room before filling gaps between fixtures.
+ const shelves=shop&&['display','cases'].includes(type);
+ const score=p=>{
+ if(!shelves||!Floor.included(shop.id))return Math.hypot(p.x-pan.x,p.z-pan.z-2);
+ const near=list.some(other=>collide(p,other,.9));
+ const order=Math.hypot(Math.abs(p.x)-4.25,p.z-5.5);
+ return (near?20:0)+(Math.abs(p.x)<2.75?10:0)+order
+ };
+ for(const p of possible)p.score=score(p);
+ possible.sort((a,b)=>a.score-b.score);
  for(const p of possible){item.x=p.x;item.z=p.z;if(!validate())break}
  if(!possible.length){item.x=0;item.z=0}
  check()
@@ -281,6 +309,7 @@ const Build=(()=>{
  }
  function center(){pan={x:(bounds[0]+bounds[1])/2,z:(bounds[2]+bounds[3])/2}}
  function start(){
+ if(Care.active)Care.stop();
  if(draft||Bench.active||state.tour<7||!state.path)return;
  if(modal)closePanel();
  if(viewing)deskMode(false);
@@ -289,8 +318,8 @@ const Build=(()=>{
  draft=copy(owner.layout||initial());draft.pots=[];
  history=[];sel='';drag=null;zoom=1;
  category=shop?'Shop':'Farm';
- const site=sites[state.site],w=site.cols*1.5+(state.site%4===0&&!Empire.licensed()?2.3:state.site%4===0?.72:.18),h=site.rows*1.425;
- bounds=shop?shopBounds(shop):[-w,w,-h-2.49,h+2.13];center();
+ const site=sites[state.site],w=site.cols*1.5+(Empire.shell(state.site)===0&&!Empire.licensed()?2.3:Empire.shell(state.site)===0?.72:.18),h=site.rows*1.425;
+ bounds=shop?shopBounds(shop):[-w,w,-h-2.49,h+2.13+3*(owner.pots.length/site.cols-site.rows)];center();
  invalid=validate();
  $('builder').hidden=false;document.body.classList.add('building');
  put('buildTitle',shop?stores[shop.id-1].name:Empire.siteName(state.site));
@@ -330,7 +359,7 @@ const Build=(()=>{
  const u=current(),amount=cost(),next=anchor(u);
  put('buildName',u?u.name:'Room layout');
  put('buildBudget',fmt(state.cash)+'  •  '+fmt(amount)+' pending');
- put('buildHint',invalid|| (u?'Drag or tap the floor to move':'Drag an item • drag empty floor to pan'));
+ put('buildHint',invalid|| (u?'Drag or tap the floor to move':shop?'Choose a shelf below → place → Save → Inventory':'Drag an item • drag empty floor to pan'));
  $('buildHint').classList.toggle('bad',!!invalid);
  const button=(id,label,off=false,cls='')=>'<button class="'+cls+'" data-build="'+id+'" '+(off?'disabled':'')+'>'+label+'</button>';
  $('applyBuild').disabled=!!invalid||amount>state.cash;
@@ -344,7 +373,8 @@ const Build=(()=>{
  const owned=draft.items.filter(a=>a.type===type&&a.stored).length;
  const full=type==='pot'&&Rig.fitted(owner)+draft.pots.length>=owner.pots.length;
  const label=full?'Full':owned?owned+' stored':fmt(price);
- const icon='<svg viewBox="0 0 32 56"><path fill="currentColor" fill-rule="evenodd" d="'+icons[type]+'"/></svg>';
+ if(type==='cases')desc='+'+Floor.rackSize(shop)+' display slots';
+ const icon='<svg viewBox="0 0 32 56"><path fill="currentColor" fill-rule="evenodd" d="'+icons[type==='cases'?'display':type]+'"/></svg>';
  return button('add:'+type,icon+'<span>'+name+'<small>'+desc+'</small></span><b>'+label+'</b>',full||!!invalid||(!owned&&cost()+price>state.cash),'catalogueItem')
  }).join('');
  list.scrollLeft=scroll
@@ -376,7 +406,8 @@ const Build=(()=>{
  return (Math.max(0,Math.min(count-1,Math.round(v/step+half)))-half)*step
  };
  u.x=axis(x,colStep,cols-Number(pair&&u.r%2===0));
- u.z=axis(z,rowStep,rows-Number(pair&&u.r%2===1))
+ const extra=owner.pots.length/cols-rows;
+ u.z=axis(z-extra*rowStep/2,rowStep,rows+extra-Number(pair&&u.r%2===1))+extra*rowStep/2
  }
  function moveTo(u,x,z){
  snapPosition(u,x,z);
@@ -494,5 +525,5 @@ const Build=(()=>{
  const p=new T.Vector3(x,0,z).project(cam);
  return [(1+p.x)*innerWidth/2,(1-p.y)*innerHeight/2]
  }
- return {screen,bind,start,action,pose,place,position,route,linked,pending,extras,preview,get active(){return !!draft},get selected(){return sel},get valid(){return !invalid},vaultScale,get plan(){return layout()}}
+ return {extendHome,screen,bind,start,action,pose,place,position,route,linked,pending,extras,preview,get active(){return !!draft},get selected(){return sel},get valid(){return !invalid},vaultScale,get plan(){return layout()}}
 })();

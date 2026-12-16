@@ -49,11 +49,13 @@
  <g fill="none" stroke="currentColor" stroke-width="6"><circle cx="14" cy="46" r="9"/><circle cx="39" cy="51" r="9"/><path d="M19 39L50 9M35 43L22 7"/></g>
  <path fill="currentColor" d="M19 5q-1 17 10 29l5-4ZM56 3Q31 19 28 30l6 3Z"/>
 </symbol>
+<symbol id="feedBag" viewBox="0 0 48 48"><g stroke="#161326" stroke-width="2.5" stroke-linejoin="round">
+<path fill="#b888f1" d="M6 4h36l-3 8 5 25-3 7H7l-3-7 5-25Z"/><path fill="#f6dbff" d="M9 11h30l3 23H6Z"/><path fill="#7747a1" d="M22 31Q10 29 12 18q8 0 12 7 1-10 12-11 1 13-10 16l-1 4z"/></g></symbol>
 <symbol id="speaker" viewBox="0 0 64 64"><path fill="currentColor" d="M5 23h12L33 9v46L17 41H5Z"/><path fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" d="M42 22q9 10 0 20M50 14q17 18 0 36"/></symbol>
 <symbol id="mute" viewBox="0 0 64 64"><path fill="currentColor" d="M5 23h12L33 9v46L17 41H5Z"/><path stroke="currentColor" stroke-width="6" d="M40 22l18 20m0-20L40 42"/></symbol>
 <symbol id="gear" viewBox="0 0 64 64"><g fill="currentColor"><path fill-rule="evenodd" d="M26 3h12l2 8 5 2 8-4 7 10-6 6 1 6 8 4-4 12-9-1-5 4-1 9-12 2-4-8-6-2-8 4-8-9 5-7-1-6-8-4 3-12 9 1 5-5 1-8ZM32 20a12 12 0 1 0 .1 0Z"/></g></symbol>
 <symbol id="arrow" viewBox="0 0 32 32"><path fill="currentColor" d="M7 3h9l12 13-12 13H7l11-13Z"/></symbol>
-<symbol id="target" viewBox="0 0 40 40"><path fill="#ffda21" d="M20 0l20 20-20 20L0 20Z"/><path fill="#17151c" d="M17 9h7l-2 14h-5ZM17 25h5v5h-5Z"/></symbol>
+<symbol id="target" viewBox="0 0 40 40"><path fill="var(--accent)" d="M20 0l20 20-20 20L0 20Z"/><path fill="#17151c" d="M17 9h7l-2 14h-5ZM17 25h5v5h-5Z"/></symbol>
 </defs>
 </svg>
 <main id="game">
@@ -67,27 +69,33 @@
 </div>
 <div id="options"><button id="buildFarm" class="buildOpen" title="Build mode">Build</button><button class="stat day" data-open="reports" title="Business statistics"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 12h5v10H2zM10 7h5v15h-5zM18 2h5v20h-5z"/></svg><span id="day"></span></button>
 <button class="circle" id="audio" aria-label="Mute sound"></button><button class="circle" data-open="settings" aria-label="Settings"><svg><use href="#gear"/></svg></button></div>
-<button id="location" class="brush" data-open="places"><svg><use href="#house"/></svg><span id="property"></span><strong id="filled"></strong> ▾</button>
+<div id="roomBar"><button id="location" class="brush" data-open="places"><svg><use href="#house"/></svg><span id="property"></span><strong id="filled"></strong> ▾</button>
+<button class="tend" id="findDry" hidden title="Find next dry plant (W)"><svg><use href="#drop"/></svg><strong></strong></button>
+<button class="tend" id="findRipe" hidden title="Find next harvest (T)"><svg><use href="#cut"/></svg><strong></strong></button></div>
 <button id="league" class="brush" data-open="league">★ League<span id="jobBadge"></span><small id="runningBoosts"></small></button>
 <button id="hq" class="brush" data-open="hq">Business <small id="incident"></small></button>
-<button id="visitShop" hidden aria-live="polite" class="brush">Storefront</button>
+<button id="collection" class="brush" data-open="collection">Collection</button>
+<button id="howTo" data-open="help" class="brush">? Guide</button>
+<div id="shopSignals" aria-live="polite" hidden></div>
 <div id="shopHUD"><button class="serveNow" id="serve0" hidden></button><button class="serveNow" id="serve1" hidden></button>
- <div class="storeHead"><button id="buildShop" class="buildOpen">Build</button><button id="floorBack" class="price">‹ Grow room</button><div><strong id="floorName"></strong><span id="floorCount"></span></div><div><strong id="floorMoney"></strong><span id="floorIncome"></span></div></div>
+ <div class="storeHead"><button id="floorBack" class="price" title="Return to legal grow room">‹ Grow room</button><button id="switchStore" data-open="branches" title="Switch dispensaries" aria-label="Switch dispensaries"><strong id="floorName"></strong><span id="floorCount"></span></button><button id="shopSales" data-open="flbook" title="Sales and itemised receipts"><strong id="floorMoney"></strong><span id="floorIncome"></span></button></div>
  <div id="fitPreview" hidden><strong id="fitTitle"></strong><span id="fitDetail"></span><div><button id="fitCancel" class="price">Cancel</button> <button id="fitCommit" class="price"></button></div></div>
- <div class="storeFoot"><button id="floorHint"></button><div>
- <button id="restock">Stock</button><button id="door">Open sign</button><button id="rush">Rush 60s</button>
- <button data-open="workshop">Workshop</button><button data-open="fldesign">Expand & fit</button><button data-open="flbook">Journal</button>
+ <div class="storeFoot"><button id="scanItem" hidden><span id="scanGuest"></span><strong id="scanName"></strong><small id="scanTotal"></small><i id="scanFill"></i></button><button id="floorHint"></button><div>
+ <button id="restock">Inventory</button><button id="door">Open sign</button><button id="buildShop">Build shelves</button><button data-open="fldesign">Manage</button>
  </div></div>
 </div>
+<div id="feedCursor" hidden><svg><use href="#feedBag"/></svg><strong id="feedCount"></strong></div>
 <div id="visitor" aria-label="Customers at the door" hidden></div>
 <button id="marker"><span class="brush" id="strain"></span><b id="status"></b><i></i></button>
 <div id="popups" aria-live="polite"></div>
 <div id="bottom">
-<button id="quest" class="brush" data-open="goals"><span><svg><use href="#target"/></svg><strong id="questName"></strong></span><span id="objective"></span></button>
+<button id="quest" class="brush" data-open="goals"><span><svg><use href="#target"/></svg><strong id="questName"></strong></span><span id="objective"></span><span class="meter"><i id="goalFill"></i></span></button>
 <div id="controls">
+<div id="feedHint">Swipe across marked plants • 1 dose each</div>
 <div id="supplies">
  <button data-supply="shop"><svg><use href="#drop"/></svg><span>Water<b id="waterLeft"></b></span></button>
  <button data-supply="shop"><svg viewBox="0 0 40 40"><ellipse cx="14" cy="23" rx="9" ry="14" transform="rotate(35 14 23)" fill="#be812a"/><ellipse cx="24" cy="17" rx="9" ry="14" transform="rotate(35 24 17)" fill="#b8eb46"/><path d="M19 22L27 10" stroke="#faffb1" stroke-width="4"/></svg><span>Seeds<b id="seedsLeft"></b></span></button>
+ <button id="feedTool" title="Fertiliser • drag across growing plants (F)" aria-pressed="false"><svg><use href="#feedBag"/></svg><span>Feed<b id="feedLeft">0</b></span></button>
  <button data-supply="stash"><svg viewBox="0 0 40 40"><path fill="#92dcd6" d="M5 2h30l-2 35H7z"/><path fill="#215045" d="M9 12h22v21H9z"/><path fill="#a8eb39" d="M12 27l3-7 7-5 6 9-4 6h-9z"/><path stroke="#ffdd32" stroke-width="4" d="M4 7h32"/></svg><span>Baggies<b id="bagsLeft"></b></span></button>
  <button data-supply="league"><svg viewBox="0 0 40 40"><path fill="#ffae16" d="M2 26l5-13 13-9 10 6 7 17-9 9H10z"/><path fill="#ffed64" d="M4 24l7-12 9-6 5 9-5 9-9 5zm20 2 6-10 5 10-7 6z"/><path fill="#fffbc1" d="M8 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><span>Golden Nugs<b id="nugsLeft"></b></span></button>
 </div>
@@ -96,9 +104,9 @@
 <button id="next" class="circle" aria-label="Next planter"><svg><use href="#arrow"/></svg></button>
 </div>
 <nav>
-<button data-open="work"><svg><use href="#leaf"/></svg>Tasks<b id="loose"></b></button>
-<button data-open="shop"><svg><use href="#store"/></svg>Shop</button>
-<button data-open="sell"><svg><use href="#bag"/></svg><span id="tradeName">Sell</span></button>
+<button data-open="work"><svg><use href="#leaf"/></svg>Grow<b id="loose"></b></button>
+<button data-open="shop"><svg viewBox="0 0 40 40" aria-hidden="true"><g stroke="#211725" stroke-width="2.3" stroke-linejoin="round"><path fill="#ffcb45" d="M3 14h34l-4 22H7z"/><path fill="#e9772e" d="M6 29h28l-1 7H7z"/><path fill="#fff3c9" d="M9 16 16 3l4 2-7 13zm22 0L24 3l-4 2 7 13z"/><rect x="1" y="13" width="38" height="7" rx="3" fill="#ff9643"/><path fill="#a6ed47" d="M20 33Q9 33 10 22q8 0 10 6 3-8 11-6-1 11-11 11Z"/></g></svg>Shop</button>
+<button data-open="sell"><svg id="tradeIcon"><use href="#bag"/></svg><span id="tradeName">Sell</span></button>
 <button data-open="cartel"><svg><use href="#crown"/></svg>Empire</button>
 </nav>
 </div>
@@ -143,5 +151,9 @@
 <script src="cards.js"></script>
 <script src="layout.js"></script>
 <script src="furniture.js"></script>
+<script src="quests.js"></script>
+<script src="customers.js"></script>
+<script src="care.js"></script>
+<script src="feedback.js"></script>
 <script src="game.js"></script>
 </body></html>

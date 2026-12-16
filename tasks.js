@@ -37,7 +37,7 @@ function bag(dt){
  }
 }
 function complete(){
- if(finish)return;finish=time+.49;sound('money');down=false
+ if(finish)return;finish=time+.49;sound(mode==='bag'?'seal':'grow');down=false
 }
 function pointer(e){
  if(down&&pointerId!==e.pointerId)return;

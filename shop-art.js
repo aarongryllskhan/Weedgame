@@ -103,24 +103,90 @@ function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,
  }
  batch(car,false);return car
  });
- // Every floor piece samples the same 20 × 18 tile sheet at its world coordinates.
- // Left and right wings span three columns each. The main room starts at column 3.
- const tileSize=96;
- const floor=texture(20*tileSize,18*tileSize,(c,w,h)=>{
- c.fillStyle='#3a2034';c.fillRect(0,0,w,h);
- for(let i=0;i<20;i++)for(let j=0;j<18;j++){
- c.fillStyle=(i+j+1)%2?'#a8604a':'#ffbb70';
- c.fillRect(i*tileSize+1,j*tileSize+1,tileSize-2,tileSize-2)
+ // One shared atlas. Redraw only on a branch switch, including the six optional bays.
+ const palettes=[
+ ['#106251','#398668','#f7d05a','#132f32'],['#c25646','#eb915c','#ffdd79','#703654'],
+ ['#80bee0','#c1e7ee','#fff8eb','#485595'],['#bb5833','#eeaf68','#53e0ce','#72223a'],
+ ['#934438','#c07149','#f0c977','#104943'],['#563269','#8b498d','#ff95b1','#271d47'],
+ ['#0d5457','#307a79','#ffd463','#172c42'],['#343259','#5c568e','#b8e2ff','#242344'],
+ ['#164160','#21587d','#72ffec','#0d1835']
+ ];
+ const tileSize=64;
+ const floor=texture(20*tileSize,27*tileSize,()=>{}),paving=new T.MeshLambertMaterial({map:floor});
+ const mural=texture(1152,192,()=>{});
+ function styleBranch(id){
+ const [a,b,c,d]=palettes[id-1],ctx=floor.image.getContext('2d');
+ ctx.fillStyle=d;ctx.fillRect(0,0,1280,1728);
+ for(let i=0;i<20;i++)for(let j=0;j<27;j++){
+ const x=i*64,y=j*64;
+ ctx.fillStyle=(i+j)%2?a:b;ctx.fillRect(x+1,y+1,62,62);
+ ctx.strokeStyle=c+'77';ctx.lineWidth=2;ctx.beginPath();
+ if(id%3===1){ctx.moveTo(x+3,y+32);ctx.lineTo(x+32,y+3);ctx.lineTo(x+61,y+32);ctx.lineTo(x+32,y+61);ctx.closePath()}
+ if(id%3===2){for(let k=0;k<3;k++){ctx.moveTo(x+3,y+6+k*21);ctx.lineTo(x+61,y+6+k*21)}}
+ if(id%3===0)ctx.arc(x+32,y+32,21,0,2*PI);
+ ctx.stroke()
  }
- c.fillStyle='#301329';
- for(let i=0;i<7000;i++){c.globalAlpha=rand(.05,.32);c.fillRect(rand(0,w),rand(0,h),rand(2,12),rand(1,3))}
- });
- const paving=new T.MeshLambertMaterial({map:floor});
+ // A painted roundel in the centre aisle ties the store sign to the floor.
+ ctx.save();ctx.translate(640,(4.5+(id===1?2.85:3.5+1.5*Floor.included(id)))*tileSize);
+ const radius=id===1?84:152;
+ ctx.fillStyle=d;ctx.strokeStyle=c;ctx.lineWidth=6;
+ ctx.beginPath();ctx.arc(0,0,radius,0,2*PI);ctx.fill();ctx.stroke();
+ ctx.beginPath();ctx.arc(0,0,radius-13,0,2*PI);ctx.stroke();
+ ctx.drawImage(logo.image,-radius*.51,-radius*.73,radius*1.02,radius*1.02);
+ ctx.textAlign='center';ctx.fillStyle=c;ctx.font='bold '+Math.round(radius*.31)+'px Bangers';
+ ctx.fillText(stores[id-1].name,0,radius*.59,radius*1.26);ctx.restore();
+ floor.needsUpdate=true;
+ const m=mural.image.getContext('2d');
+ m.fillStyle=d;m.fillRect(0,0,1152,192);
+ const circle=(x,y,r,color)=>{m.fillStyle=color;m.beginPath();m.arc(x,y,r,0,2*PI);m.fill()};
+ for(let j=0;j<9;j++){
+ m.save();m.translate(64+j*128,103);
+ m.fillStyle=b;m.strokeStyle=c;m.lineWidth=6;
+ if(id===1||id===7){
+ for(let i=-3;i<=3;i++){m.save();m.rotate(i*.45);m.beginPath();m.ellipse(0,-22,9,54-7*Math.abs(i),0,0,2*PI);m.fillStyle=i%2?c:b;m.fill();m.restore()}
+ if(id===7){m.fillStyle=c;m.fillRect(-44,23,88,18);circle(0,30,7,d)}
+ }else if(id===2||id===4){
+ circle(0,-21,48,c);
+ for(let i=0;i<4;i++){m.fillStyle=d;m.fillRect(-49,-18+i*11,98,i+1)}
+ if(id===4){m.fillStyle=a;m.fillRect(-63,-10,43,92);m.fillRect(19,18,54,64)}
+ }else if(id===3){
+ for(const x of [-32,0,32])circle(x,12-Math.cos(x)*23,x?24:38,c);
+ m.fillStyle=c;m.fillRect(-35,4,70,28)
+ }else if(id===5){
+ for(let i=0;i<3;i++){m.beginPath();m.moveTo(0,-84+i*37);m.lineTo(-50,5+i*35);m.lineTo(50,5+i*35);m.fillStyle=i%2?c:b;m.fill()}
+ }else if(id===6){
+ for(let i=0;i<3;i++){m.beginPath();m.arc(0,12,55-i*12,PI,2*PI);m.stroke()}
+ m.fillRect(-30,16,60,8)
+ }else{
+ for(let i=0;i<9;i++)circle((i*47)%126-63,(i*71)%180-90,2+i%3,c);
+ circle(0,0,41,c);
+ if(id===8)circle(15,-15,39,d);
+ else{m.beginPath();m.ellipse(0,0,60,14,-.42,0,PI);m.stroke()}
+ }
+ m.restore()
+ }
+ mural.needsUpdate=true;
+ const sign=fascia.image.getContext('2d');
+ sign.fillStyle=d;sign.fillRect(0,0,1280,240);
+ sign.lineWidth=7;sign.strokeStyle=c;sign.strokeRect(5,5,1270,230);
+ sign.fillStyle=b;
+ for(let k=0;k<18;k++){
+ sign.globalAlpha=.21;sign.beginPath();sign.moveTo(195+k*74,10);sign.lineTo(126+k*74,230);sign.lineTo(155+k*74,230);sign.lineTo(224+k*74,10);sign.fill()
+ }
+ sign.globalAlpha=1;sign.drawImage(logo.image,36,21,196,196);
+ sign.font='145px Bangers';sign.textAlign='center';sign.strokeStyle='#121623';sign.lineWidth=16;
+ sign.strokeText(stores[id-1].name,739,171,946);sign.fillStyle=c;sign.fillText(stores[id-1].name,739,168,946);
+ fascia.needsUpdate=true;
+ const canvas=awning.image.getContext('2d');
+ for(let k=0;k<10;k++){canvas.fillStyle=k%2?c:a;canvas.fillRect(k*60,0,60,180)}
+ awning.needsUpdate=true;
+ sun.color.set(id===2||id===4||id===5?0xffd6a1:id===3||id>=8?0xbcdeff:0xfff2d2)
+ }
  function pave(parent,x,z,w,h){
  const geom=new T.PlaneGeometry(w,h),uv=geom.attributes.uv;
  for(let i=0;i<uv.count;i++){
  const X=x+(uv.getX(i)-.5)*w,Z=z+(.5-uv.getY(i))*h;
- uv.setXY(i,(X+10)/20,(13.5-Z)/18)
+ uv.setXY(i,(X+10)/20,(22.5-Z)/27)
  }
  const tiles=new T.Mesh(geom,paving);
  tiles.rotation.x=-PI/2;tiles.position.set(x-parent.position.x,-.022,z-parent.position.z);
@@ -135,7 +201,7 @@ function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,
  box(g,gold,0,.23,.015,7,.07,.14);
  box(g,gold,0,-.22,.015,7,.12,.035);batch(g,false);return g
  });
- const sections=Array.from({length:6},(_,i)=>{
+ const sections=Array.from({length:12},(_,i)=>{
  const g=group(s),preview=group(s),x=i%2?3.5:-3.5,z=6+3*(i>>1);
  box(g,ink,x,-.26,z,7,.46,3);pave(g,x,z,7,3);
  // Match the side walls to each purchased run. Only exposed seams get a partition.
@@ -182,13 +248,16 @@ function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,
  cyl(bell,gold,0,-.23,0,.19,.32,8,.47);rock(bell,cream,0,-.39,0,.08,.08,.08);
  batch(bell,false);
  const doorStates=['CLOSED','OPEN'].map((txt,i)=>word(shell,txt,-5.76,2.09,-3.81,1.86,.74,i?'#aff535':'#ff6650','#20192e'));
+ const awning=texture(600,180,()=>{}),fascia=texture(1280,240,()=>{});
+ decal(shell,awning,-4.626,4.54,-3.32,4.81,.38);
+ decal(shell,awning,-4.626,4.92,-3.87,4.81,1.15,.29-PI/2);
+ const art=decal(shell,mural,2.39,2.5,-3.87,9.1,1.55);
  const accents=[];
  const banner=group(shell,2.4,4.21,-3.78);
  box(banner,ink,0,0,0,8.35,1.87,.3);
  box(banner,gold,0,0,.16,8.11,1.62,.09);
  box(banner,0x282036,0,0,.24,7.95,1.46,.09);
- decal(banner,logo,-3.18,0,.33,1.33,1.33);
- const names=['',...stores.map(v=>v.name)].map(name=>word(banner,name,.47,0,.34,5.89,1.24,'#fff1a4'));
+ decal(banner,fascia,0,0,.34,7.96,1.47);
  for(let i=0;i<12;i++)for(const y of [-.82,.82])rock(banner,0xffed92,-3.82+i*.69,y,.24,.06,.06,.068,false);
  for(const x of [-5.16,5.86]){
  const lamp=group(shell,x,4.19,-2.1);
@@ -307,7 +376,7 @@ function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,
  if(!chips.has(txt)){
  const map=texture(384,96,(c,w,h)=>{
  c.fillStyle='#20152c';c.beginPath();c.roundRect(4,3,w-8,h-7,20);c.fill();
- c.strokeStyle='#ffcc48';c.lineWidth=5;c.stroke();
+ c.strokeStyle=txt.includes('Sad')?'#ff8863':'#daaeff';c.lineWidth=5;c.stroke();
  c.font='55px Bangers';c.textAlign='center';c.fillStyle='#fff0cd';c.fillText(txt,w/2,67,w-28)
  });
  chips.set(txt,new T.SpriteMaterial({map,depthTest:false,depthWrite:false}))
@@ -359,15 +428,10 @@ function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,
  box(lounge,teal,0,.668,.57,2.95,.94,.12);
  box(lounge,cream,0,1.28,0,3.24,.116,1.21);
  word(lounge,'GLASS  &  GIFTS',0,.698,.654,2.69,.53);
- for(let j=0;j<5;j++){
- const x=j*.58-1.17;
- if(j===1||j===3){
- const p=packet(-5000);lounge.add(p);p.position.set(x,1.34,.02);p.scale.setScalar(1.13)
- }else{
- for(let k=0;k<2;k++)bottle(lounge,x-.12+k*.255,1.34,.1,wares[(j+k)%6],.54)
- }
- }
  batch(lounge,true);
+ const gifts=[5000,6000,7000,8000].map((id,i)=>{
+ const p=packet(-id);lounge.add(p);p.position.set(i*.77-1.15,1.34,.02);return p
+ });
  const wall=group(s);
  const board=texture(1024,210,(c,w,h)=>{
  c.fillStyle='#202338';c.fillRect(0,0,w,h);
@@ -593,13 +657,14 @@ function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,
  Build.place(palms[0],Build.pose('fernL'));Build.place(palms[1],Build.pose('fernR'));
  traffic.forEach((a,i)=>a.position.x=(((state.still?0:t)*(i===1?3.67:4.3)+i*15)%60-30)*(i===1?-1:1));
  if(lastId!==f.id){
- lastId=f.id;for(const a of live.values())a.root.removeFromParent();live.clear();scale=1;focus.set(0,1.63,0)
+ styleBranch(f.id);lastId=f.id;for(const a of live.values())a.root.removeFromParent();live.clear();scale=1;focus.set(0,1.63,0)
  }
- wall.visible=!f.theme;lounge.visible=!f.kit[2];
+ art.visible=!f.theme&&f.id!==1;wall.visible=!f.theme&&f.id===1;lounge.visible=!f.kit[2];
+ gifts.forEach((p,i)=>p.visible=Workshop.count(f,5000+1000*i)>0);
  upgrades.forEach((g,i)=>g.visible=!!f.kit[11+i]);
  if(upgrades[2].visible)upgrades[2].position.y=state.still?0:.051*Math.sin(2.2*t);
  accents.forEach((g,i)=>g.visible=i===(f.theme?f.theme-4:0));
- names.forEach((g,i)=>g.visible=i===f.id);doorStates.forEach((g,i)=>g.visible=!!i===f.open);
+ doorStates.forEach((g,i)=>g.visible=!!i===f.open);
  bell.rotation.z=state.still?0:f.guests.some(g=>g.phase==='enter'&&t-g.since<1.5)?.42*Math.sin(t*13):0;
  spot.visible=!!f.kit[4];extension.visible=!!f.kit[8];
  bundles.forEach((a,i)=>a.visible=state.cash>=100*(i+1));
@@ -617,13 +682,13 @@ function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,
  Build.place(till,desk);
  const serving=f.guests.find(g=>g.phase==='pay'&&g.lane===i),open=!i||!!f.kit[3],a=staff[i];
  till.visible=!i||!!f.kit[2];a.root.visible=open&&!Build.active;vacant.visible=!open;staffPlate.visible=open;
- const age=serving?t-serving.since:0;
+ const age=serving?(t-serving.since)*8/Floor.service(f):0;
  const elapsed=t-(f.receipts.find(r=>r.lane===i)?.at??-99);
  const hand=age>5.5?smooth((age-5.5)/1.3):elapsed<1?1-elapsed:0;
  drawer.position.z=.39+.54*(elapsed<1?1-elapsed:hand);receipt.visible=elapsed<1.25;
  receipt.position.y=2.02+.57*elapsed;
  notes.forEach((a,j)=>a.visible=state.cash>=(j+1)*10);
- pose(a,...Build.position(desk,0,-1.26),desk.r*PI/2,0,t,hand,hand>.39&&serving?serving.pack.id:null)
+ pose(a,...Build.position(desk,0,-1.26),desk.r*PI/2,0,t,hand,hand>.39&&serving?(serving.extras?.[serving.scanned-1]||serving.pack).id:null)
  });
  const kit=staff[2];kit.root.visible=!!f.kit[1]&&!Build.active;
  const travel=f.trip?smooth(1-(f.trip.due-t)/2.5):0;
@@ -633,9 +698,10 @@ function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,
  wings.forEach((g,i)=>g.visible=i<extra);dividers.forEach((g,i)=>g.visible=i>=extra);
  edge.forEach((trim,i)=>trim.position.z=4.5+3*Floor.depth(f,i));
  sections.forEach(({g,preview,partition},i)=>{
- g.visible=!!f.kit[15+i];
- partition.visible=g.visible&&!f.kit[15+(i^1)];
- preview.visible=f.previewSection===15+i
+ const row=i>>1,side=i%2;
+ g.visible=row<Floor.depth(f,side);
+ partition.visible=g.visible&&row>=Floor.depth(f,1-side);
+ preview.visible=f.previewSection>=15&&f.previewSection===15+i-2*Floor.included(f.id)
  });
  if(Build.active){
  for(const a of live.values())a.root.visible=false;
@@ -649,11 +715,12 @@ function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,
  const nameTag=regulars[g.who][0];
  a.caption.visible=!follow&&(g.phase==='browse'||g.phase==='pay'||g.phase==='leave'&&age<1.65);
  if(a.caption.visible){
- const status=g.reason?'Left':g.sold!=null?'+'+fmt(g.price):g.phase==='pay'?fmt(g.price):!f.stock.length?'Empty!':(['Finch?','Value?','Rare?','Any?','Gold?','Mint?','Hi!','Next?','Rare?','Hi!','Earth?','Saturn?'][g.who]);
+ const status=g.mood?g.mood.matched?'Happy!':'Sad…':g.reason?'Left':g.sold!=null?'Paid':g.phase==='pay'?g.matched===false?'Substitute':'Paying':g.want==null?'Hi!':CustomerRep.label(g.want)+'?';
+ a.caption.scale.set(g.phase==='browse'?3.8:2.68,g.phase==='browse'?.85:.69,1);
  a.caption.material=chip(nameTag+' • '+status);
  }
- const reach=g.phase==='browse'?smooth(age):g.phase==='pay'?smooth(age-6):0;
- pose(a,x,z,angle,walk,t+g.uid,reach,g.phase==='pay'&&age>6?null:g.pack?.id,g.sold!=null)
+ const reach=g.phase==='browse'?smooth(age):g.phase==='pay'?smooth(age*8/Floor.service(f)-6):0;
+ pose(a,x,z,angle,walk,t+g.uid,reach,g.phase==='pay'&&age>.75*Floor.service(f)?null:(g.extras?.[g.scanned-1]||g.pack)?.id,g.sold!=null)
  }
  const target=live.get(follow)?.root.position,zoom=target?(cam.aspect<.8?.36:.53):1;
  const mix=state.still?1:1-Math.exp(-6*dt);
@@ -682,7 +749,8 @@ function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,
  const ground=ray.ray.intersectPlane(new T.Plane(new V(0,1,0),-1),new V());
  if(ground){
  const near=(p,w,d)=>Math.abs(ground.x-p.x)<(p.r%2?d:w)&&Math.abs(ground.z-p.z)<(p.r%2?w:d);
- if(near(Build.pose('rack'),2.45,1.46)||Build.extras('display').some(p=>near(p,1.14,.91)))return 'shelf';
+ if(near(Build.pose('rack'),2.45,1.46)||[...Build.extras('display'),...Build.extras('cases')].some(p=>near(p,1.14,.91)))return 'shelf';
+ if(lounge.visible&&near(Build.pose('b'),1.8,1.39))return 'accessories';
  if(near(Build.pose('a'),1.8,1.39)||near(Build.pose('b'),1.8,1.39))return 'till'
  }
  return 0

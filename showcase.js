@@ -107,7 +107,7 @@ const Showcase=(()=>{
  g.visible=true;g.scale.setScalar(scale);
  if(shop)g.position.set([-.27,2.22,4.43][c.spot],2.72,-3.42);
  else{
- const aboveSafe=c.spot===1?[0,.85,2,2.65][state.site%4]:0;
+ const aboveSafe=c.spot===1?[0,.85,2,2.65][Empire.shell(state.site)]:0;
  g.position.set((c.spot-1)*(site.cols*1.5+3)*.53,3.35*scale+aboveSafe,-(site.rows*2.85+5)/2+.98)
  }
  if(edit&&!wide){

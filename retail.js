@@ -23,7 +23,15 @@ function openStore(i){
 }
 let source=0,branch=0,product=0,shipmentSize=1,shippingNote='';
 function inbound(i){return state.legal.shipments.reduce((n,b)=>n+(b.dest===i?b.n:0),0)}
-function space(i){return (stores[i].limit+30*(state.floorData[i+1]?.kit.slice(15,21).filter(Boolean).length||0)+(state.floorData[i+1]?.kit[9]?200:0)+(state.floorData[i+1]?.kit[10]?800:0))-sumStock(state.legal.branches[i].stock)-inbound(i)-Floor.inStore(i+1)}
+function branchLimit(i,f=state.floorData[i+1]){
+ const kit=f?.kit||[];
+ return stores[i].limit+30*kit.slice(15,21).filter(Boolean).length+(kit[9]?200:0)+(kit[10]?800:0)
+}
+function space(i){return branchLimit(i)-sumStock(state.legal.branches[i].stock)-inbound(i)-Floor.inStore(i+1)}
+function capacityLine(i){
+ const max=branchLimit(i);
+ return (max-space(i))+' / '+max+' flower pouches • '+space(i)+' free'
+}
 function maxSend(){
  if(!state.legal.branches[branch])return 0;
  return Math.min(state.legal.farms[source]?.[product]?.n??0,space(branch))
@@ -40,7 +48,7 @@ function sendStock(){
 function unitRetail(i,id,q){
  // Each shop has a fixed specialty, displayed before the player commits stock.
  const specialty=id%stores.length===i?1.5:1;
- return strains[id].value*stores[i].bonus*specialty*q*prestigeBonus()*(1+.05*priceRanks(id)+.04*state.league.levels[1])
+ return strains[id].value*(1+.12*Empire.trait(id,2))*stores[i].bonus*specialty*q*prestigeBonus()*(1+.05*priceRanks(id)+.04*state.league.levels[1])
 }
 function shopOffer(i,id,bulk){
  const s=state.legal.branches[i],item=s?.stock[id];
@@ -89,7 +97,7 @@ function deliveryPanel(){
  if(!b)return '';
  const quoted=!!farmInv[product];
  const price=quoted?'<span class="quote">'+fmt(prices[i])+' each'+(product%stores.length===i?' ★':'')+'</span>':'';
- return '<button class="route '+(i===branch?'chosen':'')+'" data-cmd="dest-'+i+'">'+price+'<b style="color:'+stores[i].color+'">'+stores[i].name+'</b><small>'+sumStock(b.stock)+' stored • '+inbound(i)+' incoming • '+space(i)+' free</small></button>'
+ return '<button class="route '+(i===branch?'chosen':'')+'" data-cmd="dest-'+i+'">'+price+'<b style="color:'+stores[i].color+'">'+stores[i].name+'</b><small>'+sumStock(b.stock)+' stored • '+inbound(i)+' incoming<br>'+capacityLine(i)+'</small></button>'
  }).join('');
 
  const inv=l.farms[source],ids=Object.keys(inv);
@@ -111,21 +119,23 @@ function deliveryPanel(){
 function retailPanel(){
  const l=state.legal;
  let html=spread('My stores',fmt(state.cash));
+ if(!l.revenue&&!Floor.active)html+=row('Your first shop','Grow legally → Pack → Send stock. After delivery, use Inventory → Fill and open the shop.',btn('Legal room','lot-'+Empire.homeRoom(true)));
+ html+='<p>Each shop has its own pouch limit. Deliveries, back stock, shelf items and shoppers’ flower count once. Farm pots and merchandise are separate.</p>';
  if(shippingNote)html+='<p class="green">'+shippingNote+'</p>';
  for(const [i,b] of l.branches.entries()){
  if(!b)continue;
  const f=state.floorData[i+1],qty=f?.stock.length||0,ready=f?.guests.filter(g=>g.phase==='ready').length||0;
- html+='<button class="route '+(i===branch?'chosen':'')+'" data-cmd="dest-'+i+'"><b>'+stores[i].name+' • '+(f?.open?'Open':'Closed')+'</b><small>'+(ready?ready+' waiting • ':'')+qty+' on shelf • '+sumStock(b.stock)+' stored • '+inbound(i)+' incoming</small></button>'
+ html+='<button class="route '+(i===branch?'chosen':'')+'" data-cmd="dest-'+i+'"><b>'+stores[i].name+' • '+(f?.open?'Open':'Closed')+'</b><small>'+(ready?ready+' waiting • ':'')+qty+' / '+(f?Floor.size(f):2)+' on shelf • '+sumStock(b.stock)+' stored • '+inbound(i)+' incoming<br>'+capacityLine(i)+'</small></button>'
  }
   const s=l.branches[branch],v=stores[branch];
  html+='<div class="tabs">'+btn('Visit '+v.name,'flvisit-'+(branch+1))+btn('Send stock','supplyto-'+branch)+'</div>';
- html+=title(v.name)+'<p>'+v.line+' '+fmt(s.sales)+' earned. Wholesale orders take '+[8,16,32][Math.min(2,branch)]+' buds for a 35% bonus.</p>';
+ html+=title(v.name)+'<p>'+v.line+' '+fmt(s.sales)+' earned. Bulk orders take '+[8,16,32][Math.min(2,branch)]+' buds for a 35% bonus.</p>';
  for(const k of Object.keys(s.stock)){
  const single=shopOffer(branch,k,false),bulk=shopOffer(branch,k,true);
  html+=row(strains[k].name+' × '+s.stock[k].n,'Retail on the 3D floor',btn(bulk?'Bulk '+fmt(bulk.amount):'Bulk','bulk-'+k,!bulk))
  }
  html+=title('Expand • '+l.rep+' retail reputation');
- stores.forEach((d,i)=>{if(!l.branches[i])html+=row(d.name,d.limit+' spaces • '+d.rep+' rep',btn(state.district<i-1?districts[i-1][0]:fmt(d.price),'branch-'+i,state.district<i-1||state.cash<d.price||l.rep<d.rep))});
+ stores.forEach((d,i)=>{if(!l.branches[i])html+=row(d.name,d.limit+' flower pouches • 14 × '+(9+3*Floor.included(i+1))+' floor • '+d.rep+' rep',btn(state.district<i-1?districts[i-1][0]:fmt(d.price),'branch-'+i,state.district<i-1||state.cash<d.price||l.rep<d.rep))});
  html+=row('Retail manager','Level 15 • auto checkout and restocking at open stores. You choose which shop to supply.',btn(l.clerk?l.auto?'On':'Off':'Hire $75k','clerk',!l.clerk&&(state.cash<75000||playerLevel()<15)))
  return html
 }
@@ -202,14 +212,14 @@ function legalAction(what,id,n){
 function stashLedger(){
  const l=state.legal,loose=state.loose.reduce((sum,b)=>sum+b.n,0);
  const trimmed=state.loose.reduce((sum,b)=>sum+(b.legal?b.n:0),0),farms=legalCount();
- const transit=l.shipments.reduce((s,b)=>s+b.n,0);
+ let transit=l.shipments.reduce((s,b)=>s+b.n,0);
  let shelf=0,held=0,back=0;
  for(let i=0;i<l.branches.length;i++){
  const branch=l.branches[i];if(!branch)continue;
  back+=sumStock(branch.stock);
  const f=state.floorData[i+1];if(!f)continue;
  shelf+=f.stock.filter(p=>p.id<1000).length;
- held+=f.guests.filter(g=>g.pack?.id<1000).length;
+ held+=f.guests.reduce((n,g)=>n+Floor.basket(g).filter(p=>p.id<1000).length,0);
  if(f.trip?.pack.id<1000)transit++
  }
  const licensed=trimmed+farms+transit+back+shelf+held;

@@ -33,6 +33,14 @@ const Furniture=(()=>{
  b(colors[(n+2*j)%5],x,y+h/2,.02,.18,h,.49);b(cream,x,y+h*.74,.272,.15,.052,.02)
  }
  }
+ }else if(type==='cases'){
+ b(coal,0,.92,-.42,2.16,1.84,.16);
+ for(const x of [-1,1])b(v,x,.92,0,.13,1.84,.99);
+ for(const y of [.16,.89,1.62])b(cream,0,y,0,2,.1,.98);
+ for(const x of [-.6,0,.6])for(const y of [.5,1.22]){
+ b(wood,x,y,.02,.55,.53,.73);b(gold,x,y,.39,.28,.15,.03)
+ }
+ badge('CASE STOCK',0,1.53,.5,1.8,.31)
  }else if(type==='display'){
  b(coal,0,.53,0,2.14,1.05,.99);b(v,0,.59,.49,2,.74,.09);
  b(cream,0,1.07,0,2.17,.12,1.03);b(wood,0,1.19,-.42,2.16,.19,.18);
@@ -96,13 +104,14 @@ const Furniture=(()=>{
  if(node.userData.kind!==item.type+item.tint){
  node.clear();node.userData.kind=item.type+item.tint;
  node.add(model(item.type,item.tint,helpers).clone());
- if(item.type==='display')for(const x of [-.48,.48]){
- const slot=new T.Group();slot.position.set(x,1.18,0);node.add(slot)
+ if(['display','cases'].includes(item.type))for(const x of [-.48,.48]){
+ const slot=new T.Group();slot.position.set(x,item.type==='cases'?1.7:1.18,0);node.add(slot)
  }
  }
  Build.place(node,item);
- if(item.type==='display'&&merchandise){
- merchandise(node.children[1],shelf++);merchandise(node.children[2],shelf++)
+ if(['display','cases'].includes(item.type)&&merchandise){
+ const slots=item.type==='cases'?Floor.rackSize(state.floorData[Floor.index]):2;
+ merchandise(node.children[1],shelf);merchandise(node.children[2],shelf+1);shelf+=slots
  }
  }
  for(;cursor<layer.children.length;cursor++)layer.children[cursor].visible=false

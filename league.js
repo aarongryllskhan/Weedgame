@@ -6,6 +6,10 @@ const programs=[
  ['Storefront','+4% on every sale per level'],
  ['Genetics','+1 bud per harvest every two levels']
 ];
+function resetClock(){
+ const minutes=Math.ceil((86400000-Date.now()%86400000)/60000);
+ return Math.floor(minutes/60)+'h '+minutes%60+'m'
+}
 function newLeague(){
  return {start:dateIndex(),day:-1,week:-1,stars:0,total:0,seasonStars:0,tickets:2,goldenNugs:0,
  speed:0,double:0,levels:[0,0,0],mastery:[0,0,0],contracts:[],manual:0,favourites:0,applied:0,trophies:[]}
@@ -69,7 +73,7 @@ function tasksToTicket(){
 }
 function boostOptions(){
  let html=spread('Power-ups',state.league.tickets+' tickets');
- html+=row('Plant All • 1 Golden Nug',nugBalance()+' • Fill this room once with one variety.',btn('Tasks','work'));
+ html+=row('Plant All • 1 Golden Nug',nugBalance()+' • Fill this room once with one variety.',btn('Grow','work'));
  const left=tasksToTicket();
  html+='<p>Next ticket in '+left+' hands-on '+(left===1?'task':'tasks')+'. Water, trim or finish packing by hand. Contracts also pay tickets. Boost timers run while you’re away.</p>';
  for(const [k,name,description] of [['speed','Time warp','2× growth for 10 minutes'],['double','Bumper crop','2× yield on harvests for 5 minutes']]){
@@ -97,7 +101,7 @@ function leaguePanel(){
  return html
  }
  html+=row('Premium • '+nugBalance(),'Earn 1 per week. Claim all three jobs on 5 different days and claim the weekly contract. '+(l.nugClaimed?'Earned this week!':(l.fullDays||0)+' / 5 days • Weekly '+(l.weekly.claimed?'claimed':'pending')),btn('Boosts','tab-2'));
- html+='<p>Daily jobs refresh at midnight UTC. Claim stars for the lab and a boost ticket for each job. Weekly jobs pay three tickets.</p>';
+ html+='<p>Resets in '+resetClock()+' • Midnight UTC. Claim stars for the lab and a boost ticket for each job. Weekly jobs pay three tickets.</p>';
  allJobs().forEach((j,i)=>{
  if(i===3)html+='<h3>Weekly contract • '+(7-l.day%7)+' days left</h3>';
  const n=progressOf(j);html+=row(j.label,n+' / '+j.n,btn(j.claimed?'Claimed':n===j.n?'Claim ★ '+j.prize:'★ '+j.prize,'job-'+i,j.claimed||n<j.n))
@@ -116,7 +120,7 @@ function trimRank(i){
  l.mastery[i]=(l.mastery[i]||0)+1;
  if(l.mastery[i]>5||document.hidden||simulatingAway)return;
  const n=mastery(i);
- toast(strains[i].name+' • Lv '+n+' • '+medals[n-1]);
+ toast(strains[i].name+' • Lv '+n+' • '+medals[n-1]+(hybridIds.includes(i)?' • +1 mixing point':''));
  if(n===5)burst(18,true)
 }
 function strainBadges(i,compact=false){
@@ -132,17 +136,29 @@ function strainBadges(i,compact=false){
  }).join('');
  return '<div class="medals'+(compact?' compact':'')+'">'+badges+'</div>'
 }
+const canFeed=p=>p&&p.seed!==null&&!p.fed&&p.progress<1;
+const dosePrice=8;
+const feedCost=n=>Math.max(0,n-state.supply.fertiliser)*dosePrice;
+// Prepaid fertiliser is consumed first. Only explicit purchase buttons can spend cash.
+function applyDose(p){
+ if(!canFeed(p)||state.supply.fertiliser<=0)return false;
+ state.supply.fertiliser--;p.fed=true;state.league.applied++;
+ return true
+}
 function feed(all){
- const batch=all?slots():[slots()[selected]];
- let n=0;
- for(const p of batch)if(p.seed!==null&&!p.fed&&p.progress<1&&state.cash>=8){
- Records.track("spent",8);state.cash-=8;p.fed=true;n++;state.league.applied++
+ const batch=(all?slots():[slots()[selected]]).filter(canFeed);
+ if(!batch.length)return;
+ const cost=feedCost(batch.length);
+ if(cost){
+ if(!purchase(cost))return;
+ state.supply.fertiliser+=cost/dosePrice
  }
- if(n){sound('grow');if(modal)drawPanel()}
+ batch.forEach(applyDose);sound('grow')
+}
+function feedPlant(p){
+ return row('Fertiliser',p.fed?'Applied • +2 buds and +10 quality.':'Adds 2 buds and 10 quality. Drag Feed across plants to treat several.',btn(p.fed?'Applied':feedCost(1)?'Use $8':'Use 1','feed-one',!canFeed(p)||state.cash<feedCost(1)))
 }
 function feedOptions(){
- const count=slots().filter(p=>p.seed!==null&&!p.fed&&p.progress<1).length;
- const p=slots()[selected],available=p.seed!==null&&!p.fed&&p.progress<1;
- return row('Fertiliser','+2 buds on this crop',btn(p.fed?'Applied':'$8','feed-one',!available||state.cash<8))+
- row('Feed room',count+' eligible • one dose per crop',btn(fmt(8*count),'feed-all',count===0||state.cash<8*count))
+ const count=slots().filter(canFeed).length,cost=feedCost(count);
+ return feedPlant(slots()[selected])+row('Feed room',count+' eligible • '+state.supply.fertiliser+' doses left',btn(cost?'Pay '+fmt(cost):'Use '+count,'feed-all',!count||state.cash<cost))
 }

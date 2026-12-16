@@ -6,7 +6,7 @@ const signatures=[
  ['Lime Carousel',350,6,50,2,'Serve Sol twice'],
  ['Inkfall',560,6,86,3,'Serve Dev twice'],
  ['Coral Static',820,8,104,4,'Serve Mika twice'],
- ['Halo Mint',1100,9,135,5,'Finish a rush with 10 sales']
+ ['Halo Mint',1100,9,135,5,'Ring up 10 multi-item baskets']
 ];
 let finch;
 function addSignatures(list){
@@ -22,7 +22,7 @@ const regulars=[
  ['Paz','Set designer','I want the brightest label here.',1],['Rue','Florist','Anything with a gold seal?',5],['Dex','Skater','Something small for the trip.',2],['Ida','Drummer','Show me your latest drop.',3],['Lux','Stargazer','What landed today?',4],['Bex','Barber','Got my usual?',1],['Zorp','Lunar pilot','One pouch for orbit, please.',0],['Vega','Comet racer','Do you stock Saturn Silk?',2]
 ];
 const fittings=[
- ['Long display',60,'Two more spaces on the sales floor.'],
+ ['Long display',60,'Adds two display slots on Fresh Picks.'],
  ['Runner • Kit',180,'Restock your selected strain from the back room.'],
  ['Second till',160,'Add a checkout. Hire a cashier to open it.'],
  ['Cashier • Nia',220,'Staff the second lane during every shift.'],
@@ -30,32 +30,40 @@ const fittings=[
  ['Vinyl lounge',80,'Plum walls and an illuminated record wall.'],
  ['Mint express',80,'Mint panels, gold trim and racing stripes.'],
  ['Botanical club',110,'Midnight blue panels and a plant gallery.'],
- ['Island rack',280,'Four more display spaces. Requires the long display.'],
- ['East wing',15000,'Widen the store and install a second eight-slot display.'],['Flagship annex',650000,'Double floor extension • eight more spaces.'],
+ ['Island rack',280,'Adds four display slots. Requires the long display.'],
+ ['East wing',15000,'Adds 8 display slots and storage for 200 flower pouches.'],['Flagship annex',650000,'Adds 8 display slots and storage for 800 flower pouches.'],
  ['Neon rails',380,'Turquoise and pink wall lighting.'],['Tour posters',630,'Limited edition prints above the shelves.'],['Festival lights',1850,'A canopy of coloured bulbs.'],['Hi-fi stacks',4600,'Two gold-coned vintage speakers.']
 ];
-for(let i=0;i<6;i++)fittings.push([(i%2?'Right':'Left')+' section '+(1+(i>>1)),[2500,9500,40000][i>>1],'7 × 3 floor tiles • +30 back room spaces']);
+for(let i=0;i<6;i++)fittings.push([(i%2?'Right':'Left')+' section '+(1+(i>>1)),[2500,9500,40000][i>>1],'7 × 3 floor tiles • +30 flower pouches of storage']);
 const Floor=(()=>{
- const depth=(f,side)=>[15,17,19].filter(i=>f.kit[i+side]).length;
+ const included=id=>Math.min(3,Math.max(0,id-1));
+ const depth=(f,side)=>included(f.id)+[15,17,19].filter(i=>f.kit[i+side]).length;
  function expand(f){
- let h=spread(titleOf(f),fmt(state.cash))+'<p>Preview a section, then buy it to add 7 × 3 tiles and 30 back room spaces. Place furniture with Build.</p><div class="floorPlan"><b>Original shop</b>';
+ let h=spread(titleOf(f),fmt(state.cash))+'<p>Preview a section, then buy it to add 7 × 3 tiles and 30 flower pouches of storage. Place furniture with Build.</p><div class="floorPlan"><b>Original shop</b>';
  for(let n=15;n<=20;n++){
  const [name,cost]=fittings[n],locked=n>=17&&!f.kit[n-2];
  h+=btn(name+'<small>'+(f.kit[n]?'Owned':locked?'Buy above first':'Preview '+fmt(cost))+'</small>','flbuy-'+n,locked||f.kit[n],f.kit[n]?'built':'')
  }
- return h+'</div>'+btn('Fittings','go-fldesign',false,'wide')
+ return h+'</div>'+btn('Manage shop','go-fldesign',false,'wide')
  }
  let active=-1,follow=0,unseen=0,away=false,draft=-1;
  const fresh=id=>({id,open:false,next:0,seq:0,stock:[],guests:[],kit:[],theme:0,runner:null,feature:null,
-  visits:regulars.map(()=>0),sales:0,revenue:0,miss:0,lost:0,receipts:[],history:[],rush:null,report:null,trip:null,
+  visits:regulars.map(()=>0),sales:0,revenue:0,miss:0,lost:0,receipts:[],bundles:0,trip:null,
   samples:id===0?2:0,serial:0,stamps:{},journal:regulars.map(()=>[])});
+ // Keep pack as the first visible item for legacy saves and the 3D hand pose.
+ const basket=g=>g.pack?[g.pack,...(g.extras||[])]:[];
+ const held=f=>f.guests.flatMap(basket);
+ const names=ids=>Array.from(new Set(ids),id=>{
+ const n=ids.filter(x=>x===id).length;
+ return Workshop.titleFor(id)+(n>1?' × '+n:'')
+ }).join(' + ');
  function setup(){
  active=-1;follow=0;
  state.floorData??={0:fresh(0)};
  // Floor zero now holds only the underground workshop. Return each reservation once.
  const old=state.floorData[0]??=fresh(0);
  if(!old.retired){
- for(const pack of [...old.stock,old.trip?.pack,...old.guests.map(g=>g.pack)])if(pack)release(old,pack);
+ for(const pack of [...old.stock,old.trip?.pack,...held(old)])if(pack)release(old,pack);
  old.stock=[];old.trip=null;old.guests=[];old.open=false;old.rush=null;old.samples=0;old.retired=true;
  if(old.kit.some(Boolean)||old.layout||state.displays?.shop0){
  const shop=state.floorData[1]??=fresh(1);
@@ -67,18 +75,54 @@ const Floor=(()=>{
  }
  }
  state.floorStamps??={};for(const f of Object.values(state.floorData))while(f.visits.length<regulars.length){f.visits.push(0);f.journal.push([])}
+ for(const f of Object.values(state.floorData)){
+ if(f.rush){f.open=!!f.rush.wasOpen;delete f.rush}
+ f.bundles??=0
+ }
  state.owned[finch]=true;
  $('game').classList.remove('onFloor')
  }
  const current=()=>state.floorData[active];
+ // One speed upgrade covers both lanes. Cadence scales so fast tills also help unattended stores.
+ const tills=[
+ {name:'Manual till',seconds:8,gap:14},
+ {name:'Barcode reader',seconds:6,gap:10,cost:350},
+ {name:'Quick pay',seconds:4,gap:7,cost:2400},
+ {name:'Smart scanner',seconds:2,gap:4,cost:18000},
+ {name:'Express lane',seconds:1,gap:2,cost:125000}
+ ];
+ const till=f=>tills[f.tillLevel||0];
+ const service=f=>till(f).seconds;
+ function scan(f,uid){
+ const g=f.guests.find(v=>v.uid===uid&&v.phase==='pay');
+ if(!g||draft>=0||modal||Build.active)return;
+ g.scanned=(g.scanned||0)+1;
+ if(g.scanned>=basket(g).length)pay(f,g,state.seconds);
+ else{sound('scan');Feedback.pulse($('scanName'))}
+ hud();checkGoals();save()
+ }
+ function receipt(f){
+ const g=f.guests.find(v=>v.phase==='pay');
+ const el=$('scanItem');
+ el.hidden=!g||draft>=0;
+ if(el.hidden)return;
+ const items=basket(g),i=g.scanned||0;
+ el.dataset.uid=g.uid;
+ put('scanGuest',regulars[g.who][0]+' • '+CustomerRep.score('s'+g.who)+' rep • '+(i+1)+' / '+items.length+' • '+fmt(g.price));
+ put('scanName','Scan '+Workshop.titleFor(items[i].id));
+ put('scanTotal','Auto '+Math.max(1,Math.ceil(service(f)-state.seconds+g.since))+'s');
+ $('scanFill').style.transform='scaleX('+Math.min(1,(state.seconds-g.since)/service(f))+')'
+ }
  const titleOf=f=>stores[f.id-1].name;
  const accessible=id=>id>0&&Empire.legal()&&state.legal.license&&!!state.legal.branches[id-1];
  const baseSize=f=>2+(f.kit[0]?2:0)+(f.kit[8]?4:0)+(f.kit[9]?8:0)+(f.kit[10]?8:0);
- const size=f=>baseSize(f)+(f.layout?Build.extras('display',f.layout).length*2:0);
- const count=f=>f?f.stock.length+(f.trip?1:0)+f.guests.filter(g=>g.pack).length:0;
+ const rackSize=f=>Math.ceil(branchLimit(f.id-1,f)/4);
+ const size=(f,l=f.layout)=>baseSize(f)+(l?Build.extras('display',l).length*2+Build.extras('cases',l).length*rackSize(f):0);
+ // Shoppers take their purchase off display. Only a runner reserves a vacant slot.
+ const count=f=>f?f.stock.length+(f.trip?1:0):0;
  const inStore=id=>{
  const f=state.floorData[id];if(!f)return 0;
- return [...f.stock,f.trip?.pack,...f.guests.map(g=>g.pack)].filter(p=>p&&p.id<1000).length
+ return [...f.stock,f.trip?.pack,...held(f)].filter(p=>p&&p.id<1000).length
  };
  function amount(f,id){
  if(id===9000)return state.cards.packs-Number(Booster.reserved());
@@ -110,18 +154,41 @@ const Floor=(()=>{
  return p.goods??(p.sample?30:Math.round(f.id?unitRetail(f.id-1,p.id,p.q):rate(p.id)*p.q))
  }
  function pick(f,g){
- const fav=finch+regulars[g.who][3];
+ const fav=g.want??CustomerRep.shop(g.who);
  const sorted=f.stock.map((p,i)=>({p,i,money:price(f,p)})).filter(({p})=>!wantsVariety('s'+g.who,p.id)).sort((a,b)=>a.money-b.money);
  if(!sorted.length)return;
  const best=sorted[0].money;
  let winner;
  for(const choice of sorted){
  const {p,money}=choice;
- const favourite=p.id===fav,featured=f.feature===p.id&&f.kit[4],cheap=money===best;
- const score=(favourite?4:0)+(featured?(g.who===2?6:1):0)+(cheap?(g.who===1?7:1):0);
+ const favourite=fav===-1?p.id<1000:p.id===fav,featured=f.feature===p.id&&f.kit[4],cheap=money===best;
+ const score=(favourite?20:0)+(featured?(g.who===2?6:1):0)+(cheap?(g.who===1?7:1):0);
  if(!winner||score>winner.score)winner={...choice,score,why:g.who===1&&cheap?'Best price':featured&&g.who===2?'Collector pick':favourite?'Favourite':cheap?'Good value':'Window pick',bonus:featured&&g.who===2}
  }
  return winner
+ }
+ function shopBasket(f,g,choice){
+ const {p,i,money,why,bonus}=choice;
+ f.stock.splice(i,1);g.pack=p;g.extras=[];g.why=why;
+ let subtotal=Math.round(money*(bonus?1.25:1));
+ // Save one choice per shopper already browsing. Regulars on a bigger
+ // trip can take a second item, or a third at an expanded display.
+ const reserve=f.guests.filter(v=>v!==g&&['enter','browse'].includes(v.phase)).length;
+ const limit=size(f)>=8&&g.uid%3===1?3:g.uid%2?2:1;
+ while(1+g.extras.length<limit&&f.stock.length>reserve){
+ const next=pick(f,g);if(!next)break;
+ f.stock.splice(next.i,1);g.extras.push(next.p);subtotal+=next.money
+ }
+ const gift=basket(g).every(p=>p.id<5000||p.id===9000)&&Workshop.addOn(f,g.who);
+ if(gift){
+ g.extras.push(gift);
+ g.tip=Math.round(subtotal*gift.percent/100);
+ g.why+=' • '+gift.percent+'% pairing';
+ subtotal+=gift.goods+g.tip
+ }
+ g.matched=CustomerRep.match(g.want,basket(g).map(p=>p.id));
+ g.loyalTip=g.matched?Math.round(subtotal*CustomerRep.bonus('s'+g.who)/100):0;
+ g.price=subtotal+g.loyalTip
  }
  function remember(f,g,line){
  const a=f.journal[g.who];a.unshift(line);a.length=Math.min(a.length,3)
@@ -139,27 +206,40 @@ const Floor=(()=>{
  const b=state.legal.branches[f.id-1];
  b.orders++;b.sales+=total;state.legal.rep++;state.legal.revenue+=total
  }
- recordStrain(p.id,1,'s'+who);state.sold++;state.co.rep++;state.co.xp+=8;Records.sale(total,!!f.id);add(total);
- const sale={at,who,lane,total,id:p.id,no:p.no,why:g.why};
- f.receipts.unshift(sale);f.receipts.length=Math.min(12,f.receipts.length);
- remember(f,g,Workshop.titleFor(p.id)+' • '+fmt(total)+' • '+g.why);
- if(who<4&&f.visits[who]>=2)unlock(finch+[1,2,4,3][who]);
- const stamp=state.floorStamps[p.id]??={paid:0,people:0};
- stamp.paid++;stamp.people|=1<<who;
- if(active===f.id&&!away){
- sound('money');toast((lane?'Nia':'Jo')+' served '+regulars[who][0]+'  +'+fmt(total))
+ const ids=basket(g).map(p=>p.id);
+ // Repeated orders count by visit, even when buying multiple pouches.
+ let first=true;
+ for(const id of ids){
+ if(id<1000){recordStrain(id,1,first?'s'+who:undefined);first=false}
+ const stamp=state.floorStamps[id]??={paid:0,people:0};
+ stamp.paid++;stamp.people|=1<<who
  }
- g.sold=p.id;g.pack=null;g.phase='leave';g.since=at
+ state.sold+=ids.length;state.co.rep++;state.co.xp+=8;Records.sale(total,!!f.id);add(total);
+ if(ids.length>1&&++f.bundles>=10)unlock(finch+5);
+ // Old in-flight orders have no stored request and settle without a surprise penalty.
+ if(g.matched!==undefined)g.mood=CustomerRep.change('s'+who,g.matched);
+ const sale={at,date:Records.today(),who,lane,total,id:p.id,ids,mood:g.mood,want:g.want,loyalTip:g.loyalTip,tip:g.tip||0,no:p.no,why:g.why};
+ f.receipts.unshift(sale);f.receipts.length=Math.min(12,f.receipts.length);
+ remember(f,g,names(ids)+' • '+fmt(total));
+ if(who<4&&f.visits[who]>=2)unlock(finch+[1,2,4,3][who]);
+ if(active===f.id&&!away){
+ Feedback.pulse($('floorMoney'));sound('money');toast(regulars[who][0]+'  +'+fmt(total)+(g.mood?' • '+CustomerRep.result(g.mood):''))
+ }
+ g.sold=p.id;g.pack=null;g.extras=[];g.phase='leave';g.since=at
  }
  function arrive(f,at){
  if(f.guests.length>=9){f.lost++;return}
- const seq=f.seq++;
- f.guests.push({uid:seq+1,who:state.district>=7&&seq%3===0?10+seq%2:seq%10,phase:'enter',since:at,side:seq%2,lane:-1,reason:''})
+ const seq=f.seq++,who=CustomerRep.arrival(seq);
+ f.guests.push({uid:seq+1,who,want:CustomerRep.shop(who),phase:'enter',since:at,side:seq%2,lane:-1,reason:''})
  }
  function leave(f,g,reason,at){
- if(g.pack){f.stock.push(g.pack);g.pack=null}
+ for(const p of basket(g)){
+ if(!p.percent&&count(f)<size(f))f.stock.push(p);else release(f,p)
+ }
+ if(g.want!=null&&g.matched!==true)g.mood=CustomerRep.change('s'+g.who,false);
+ g.pack=null;g.extras=[];
  g.reason=reason;g.phase='leave';g.since=at;
- f.miss++;remember(f,g,reason);
+ f.miss++;remember(f,g,reason+(g.mood?' • '+CustomerRep.result(g.mood):''));
 
  }
  function step(f,at){
@@ -167,29 +247,20 @@ const Floor=(()=>{
  if(f.open&&f.runner!=null&&!f.trip&&f.kit[1]){
  const pack=getPack(f,f.runner);if(pack)f.trip={pack,due:at+2.5}
  }
- if(f.rush&&at>=f.rush.end){
- const r=f.rush;
- f.report={sales:f.sales-r.sales,revenue:f.revenue-r.revenue,miss:f.miss-r.miss,lost:f.lost-r.lost};
- if(f.report.sales>=10)unlock(finch+5);
- f.history.unshift(f.report);f.history.length=Math.min(3,f.history.length);
- f.rush=null;f.open=!!r.wasOpen;
- if(active===f.id&&!away)toast('Rush over • '+f.report.sales+' sales • See journal')
- }
  // Keep the sign open during stockouts. Only admit as many walk-ins as can shop.
- if(f.open&&at>=f.next&&(f.rush||(f.stock.length>f.guests.filter(g=>g.phase==='enter'||g.phase==='browse').length&&!f.guests.some(g=>g.phase==='ready')))){
+ if(f.open&&at>=f.next&&f.stock.length>f.guests.filter(g=>g.phase==='enter'||g.phase==='browse').length&&!f.guests.some(g=>g.phase==='ready')){
  arrive(f,at);
- if(f.rush){arrive(f,at+.5);f.next+=10}
- else f.next=at+(f.seq===1?2:14)
+ f.next=at+(f.seq===1?2:till(f).gap)
  }
  const lanes=[[],[]];
  for(const g of f.guests){
  const age=at-g.since;
  if(g.phase==='enter'&&age>=3){g.phase='browse';g.since=at}
  else if(g.phase==='browse'&&age>=1){
+ g.want??=CustomerRep.shop(g.who);
  const choice=pick(f,g);
  if(choice){
- const {p,i,money,why,bonus}=choice;
- f.stock.splice(i,1);g.pack=p;g.why=why;g.price=Math.round(money*(bonus?1.25:1));
+ shopBasket(f,g,choice);
  g.lane=f.kit[3]&&lanes[1].length<lanes[0].length?1:0;
  g.phase='line';g.since=at;g.position=lanes[g.lane].length
  }else if(age>=6)leave(f,g,f.stock.length?'Wants more variety':'Empty shelf',at)
@@ -198,7 +269,7 @@ const Floor=(()=>{
  if(age>=2.5&&!before){g.phase='ready';g.since=at;if(active===f.id&&!away)sound('click')}
  else if(f.sales>=2&&age>=(g.who===1?18:32))leave(f,g,'Queue too long',at)
  }else if(g.phase==='ready'&&state.legal.clerk&&state.legal.auto&&f.id){g.phase='pay';g.since=at}
- else if(g.phase==='pay'&&age>=8)pay(f,g,at);
+ else if(g.phase==='pay'&&age>=service(f))pay(f,g,at);
  else if(g.phase==='leave'&&age>=4)g.phase='gone';
  if(g.phase==='line'||g.phase==='ready'||g.phase==='pay'){
  const lane=lanes[g.lane];
@@ -216,6 +287,7 @@ const Floor=(()=>{
  }
  }
  function show(id=state.legal.last+1){
+ if(Care.active)Care.stop();
  if(state.tour<7||Bench.active)return;
  if(!accessible(id)){openPanel('legal');return}
  if(modal)closePanel();
@@ -230,34 +302,40 @@ const Floor=(()=>{
  function hide(){
  if(modal)closePanel();
  active=-1;follow=0;
+ if(!Empire.licensed())enterFarm(Empire.homeRoom(true));
  $('game').classList.remove('onFloor');$('yard').setAttribute('aria-label','3D grow room. Click a plus to plant, drag to rearrange.');
- update()
+ update();save()
  }
- function start(f,rush){
- const wasOpen=f.open;
- if(rush&&(f.rush||f.guests.length||!f.stock.length))return;
- f.open=true;f.next=Math.floor(state.seconds*4)/4+.25;
- if(rush)f.rush={wasOpen,end:f.next+60,sales:f.sales,revenue:f.revenue,miss:f.miss,lost:f.lost}
+ function start(f){
+ f.open=true;f.next=Math.floor(state.seconds*4)/4+.25
  }
-
  function roomSignal(){
- const el=$('visitShop'),all=Object.values(state.floorData).filter(s=>accessible(s.id));
- const waiting=all.filter(s=>s.guests.some(g=>g.phase==='ready'));
- const empty=all.filter(s=>s.open&&!s.stock.length&&!s.trip);
- const f=waiting[0]||empty.find(s=>s.id===state.legal.last+1)||empty[0];
- const customer=waiting[0]?.guests.find(g=>g.phase==='ready');
- const home=Empire.legal()?state.floorData[state.legal.last+1]:null;
- el.hidden=!f&&!Empire.legal();
- const status=f?titleOf(f):'Dispensary';
- const msg=customer?'Serve '+regulars[customer.who][0]+(waiting.length>1?' • +'+(waiting.length-1)+' stores':''):f?'Restock shelf':home?.open?'Open • '+home.stock.length+' on shelf':'';
- const low=empty.length?(customer?' • ':'')+(customer&&empty.includes(f)&&empty.length===1?'Empty shelf':empty.length>1||customer?empty.length+' empty '+(empty.length===1?'shop':'shops'):''):'';
- const label=status+(msg?'<small>'+msg+low+'</small>':'');
- if(el.innerHTML!==label)el.innerHTML=label;
- el.dataset.shop=f?.id??'';el.dataset.notice=customer?'serve':f?'empty':'';
- el.title=customer?'Visit the till':f?'Open shelf stock':'Visit shop'
+ const el=$('shopSignals');
+ el.hidden=!Empire.legal();
+ if(el.hidden){el.replaceChildren();return}
+ const alerts=[];
+ for(const f of Object.values(state.floorData)){
+ if(!accessible(f.id))continue;
+ const guests=f.guests.filter(g=>g.phase!=='leave'),ready=guests.find(g=>g.phase==='ready');
+ const empty=f.open&&!f.stock.length&&!f.trip;
+ if(!guests.length&&!empty)continue;
+ const notice=ready?'serve':guests.length?'shopping':'empty';
+ const msg=ready?'Serve '+regulars[ready.who][0]+(guests.length>1?' +'+(guests.length-1):''):
+ guests.length?guests.length+(guests.length===1?' shopper':' shoppers')+(guests.every(g=>g.phase==='pay')?' paying':' inside'):'Restock shelf';
+ alerts.push({id:f.id,notice,msg:msg+(empty&&guests.length?' • Empty shelf':''),priority:ready?0:guests.length?1:2})
+ }
+ alerts.sort((a,b)=>a.priority-b.priority);
+ if(!alerts.length){
+ const id=state.legal.last+1,f=state.floorData[id];
+ alerts.push({id,notice:'',msg:f?.open?'Open • '+f.stock.length+' on shelf':'Visit store'})
+ }
+ let html=alerts.slice(0,5).map(({id,notice,msg},i)=>'<button '+(i?'':'id="visitShop"')+' class="brush" data-shop="'+id+'" data-notice="'+notice+'">'+stores[id-1].name+'<small>'+msg+'</small></button>').join('');
+ if(alerts.length>5)html+='<button class="overflow" data-shop="all">+'+(alerts.length-5)+'</button>';
+ if(el.innerHTML!==html)el.innerHTML=html
  }
  function hud(){
  const f=current();if(!f){roomSignal();return}
+ receipt(f);
  $('fitPreview').hidden=draft<0;
  if(draft>=0){
  const [name,price,desc]=fittings[draft];
@@ -267,66 +345,78 @@ const Floor=(()=>{
  const held=f.guests.filter(g=>g.pack).length;
  const guest=f.guests.find(g=>g.uid===follow);
  if(!guest)follow=0;
- put('floorName',titleOf(f));put('floorMoney',innerWidth<680&&state.cash>=10000?'$'+compactValue.format(state.cash):fmt(state.cash));
- put('floorCount',(f.open?'OPEN':'CLOSED')+' • '+f.stock.length+' / '+size(f)+' on shelf  •  '+held+' held  •  '+f.sales+' sold');
- put('door',f.rush?'Rush '+clockLabel(f.rush.end-state.seconds):f.open?'Close shop':'Open shop');
- $('door').disabled=!!f.rush;$('door').setAttribute('aria-pressed',String(f.open));
- $('rush').disabled=!!f.rush||!!f.guests.length||!f.stock.length;
+ put('floorName',titleOf(f)+' ▾');put('floorMoney',state.cash>=(innerWidth<680?10000:10000000)?'$'+compactValue.format(state.cash):fmt(state.cash));
+ put('floorCount',(f.open?'OPEN':'CLOSED')+' • '+f.stock.length+' / '+size(f)+' on shelf'+(held?' • '+held+' at till':''));
+ put('door',f.open?'Close shop':'Open shop');
+ $('door').setAttribute('aria-pressed',String(f.open));
  $('door').classList.toggle('lit',!f.open&&!!f.stock.length);
- put('restock',f.samples&&!f.sales&&count(f)<size(f)?'Stock Finch × '+Math.min(f.samples,size(f)-count(f)):'Stock');
+ put('restock','Inventory');
  $('restock').classList.toggle('lit',!f.stock.length&&count(f)<size(f));
- let line=f.rush?'Rush hour • '+(f.sales-f.rush.sales)+' paid • 10 for Halo Mint':
- !f.kit[0]&&f.sales>=2?'Fittings • $60 doubles your display':
+ let line=!f.kit[0]&&f.sales===2?'Manage • $60 adds two shelf slots':
  !f.open&&f.stock.length?'Flip the sign to welcome shoppers':
- !f.open&&f.report?'Last rush • '+f.report.sales+' sales • '+fmt(f.report.revenue):
- 'Tap a visitor to follow their order';
- if(!f.stock.length&&!held)line=f.trip?'Kit is bringing a refill':f.samples?'Roxy left two Copper Finch packs. Stock the shelf.':f.id?(f.open?'Open • Empty shelf. Tap Stock to refill.':'Tap Stock to fill the shelf from deliveries.'):'Empty shelf • bring packed stock from the grow room';
+ Workshop.nextRequest(f);
+ if(!f.stock.length&&!held)line=f.trip?'Kit is bringing a refill':f.samples?'Roxy left two Copper Finch packs. Stock the shelf.':f.id?(f.open?'Open • Empty shelf. Tap Inventory to refill.':'Tap Inventory to fill the shelf from deliveries.'):'Empty shelf • bring packed stock from the grow room';
  if(f.guests.some(g=>g.phase==='browse')&&!f.stock.length)line='Waiting for stock! Refill the display.';
- if(guest)line=regulars[guest.who][0]+' • '+(guest.reason|| (guest.sold!=null?'Paid '+fmt(guest.price):guest.pack?Workshop.titleFor(guest.pack.id)+' • '+guest.why:regulars[guest.who][2]))+'   ×';
+ if(guest)line=regulars[guest.who][0]+' • '+(guest.reason|| (guest.sold!=null?'Paid '+fmt(guest.price):guest.pack?names(basket(guest).map(p=>p.id))+' • '+guest.why:regulars[guest.who][2]))+'   ×';
  const wait=f.guests.find(g=>g.phase==='ready');
  let help='';
- if(!guest&&!f.rush&&!held&&!f.trip){
+ if(!guest&&!held&&!f.trip){
  if(!f.stock.length){
  help='stock';
- if(!f.sales&&f.id&&sumStock(state.legal.branches[f.id-1].stock))line='1 / 3 • Tap Stock, then Fill to put your pouches on display';
+ if(!f.sales&&f.id&&sumStock(state.legal.branches[f.id-1].stock))line='1 / 3 • Tap Inventory, then Fill to put your pouches on display';
  else if(f.open)line='Open • Shelf empty. Tap to restock'
  }else if(!f.open){
  help='door';line=f.sales?'Tap to open the shop':'2 / 3 • Tap Open shop to welcome your first customer'
- }else if(!f.sales)line='3 / 3 • Wait for a shopper at the till, then tap them'
+ }else if(!f.sales)line='3 / 3 • Wait for a shopper at the till, then tap them';
+ else if(f.sales!==2||f.kit[0])help='accessories'
  }
  if(!f.sales&&held&&!wait&&f.guests.some(g=>g.phase==='line'))line='3 / 3 • Your customer is walking to the till';
  $('floorHint').dataset.help=help;
  $('floorHint').classList.toggle('needsTap',!!wait||!!help);
- if(wait)line='Tap '+regulars[wait.who][0]+' to start checkout • '+fmt(wait.price);
- else if(f.guests.some(g=>g.phase==='pay')){
- const g=f.guests.find(g=>g.phase==='pay');line='Serving '+regulars[g.who][0]+' • '+Workshop.titleFor(g.pack.id)+' • '+Math.ceil(8-state.seconds+g.since)+'s'
- }
+ if(wait)line='Serve '+regulars[wait.who][0]+' • '+basket(wait).length+' item'+(basket(wait).length===1?'':'s')+' • '+fmt(wait.price)+(wait.matched===undefined?'':wait.matched?' • Favourite ✓':' • Missed '+CustomerRep.label(wait.want));
+ $('floorHint').hidden=!wait&&!$('scanItem').hidden;
  put('floorHint',line);
- put('floorIncome',(innerWidth<680?'$'+compactValue.format(f.revenue):fmt(f.revenue))+' receipts');
+ put('floorIncome',(innerWidth<680?'$'+compactValue.format(f.revenue):fmt(f.revenue))+' sales ▾');
  }
  function inventory(f){
- let h=spread('Display',f.stock.length+' on shelf')+'<p>'+count(f)+' / '+size(f)+' spaces in use, including reserved packs and refills. '+(f.id?'Stock comes from this dispensary’s deliveries.':'Pick packed stock from the grow room.')+'</p>';
- if(!f.sales&&f.id&&!count(f)&&sumStock(state.legal.branches[f.id-1].stock))h+='<div class="notice">Tap Fill to stock the shelf. Your remaining pouches stay in the back room.</div>';
- if(f.id)h+=row('Farm deliveries',legalCount()+' packed at farms • '+inbound(f.id-1)+' incoming',btn('Get stock','supplyto-'+(f.id-1)));
- for(const p of f.stock)h+=row(Workshop.titleFor(p.id),fmt(price(f,p))+' • Pack #'+p.no,btn('Return','flreturn-'+p.no));
+ const i=f.id-1,free=Math.max(0,size(f)-count(f));
+ const {who,want}=CustomerRep.preview(f);
+ let h=Workshop.tabs('flstock')+spread('Sales shelves',f.stock.length+' / '+size(f)+' items');
+ h+='<p>'+free+' slots free'+(f.trip?' • 1 refill coming':'')+'. Shoppers take up to '+(size(f)>=8?'3':'2')+' shelf items each. Accessories add a tip and use no shelf space.</p>';
+ h+='<div class="notice">'+regulars[who][0]+' wants '+CustomerRep.label(want)+' • '+CustomerRep.score('s'+who)+' rep<small>Match +10 • Miss −5</small></div>';
+ h+=row('Farm deliveries',legalCount()+' packed • '+inbound(i)+' incoming',btn('Get stock','supplyto-'+i));
+ if(!f.sales&&!count(f)&&sumStock(state.legal.branches[i].stock))h+='<div class="notice">Tap Fill to stock the shelf. The rest stays in the back room.</div>';
+ const byType=new Map();
+ for(const p of f.stock){
+ const line=byType.get(p.id);
+ if(line)line.n++;else byType.set(p.id,{p,n:1})
+ }
+ if(byType.size)h+=title('On display');
+ for(const {p,n} of byType.values())h+=row(Workshop.titleFor(p.id)+' × '+n,'Next item • '+fmt(price(f,p)),btn('Return 1','flreturn-'+p.no)+(n>1?btn('All','flclear-'+p.id):''));
  const ids=f.id?Object.keys(state.legal.branches[f.id-1].stock).map(Number):state.stock.flatMap((n,i)=>n?[i]:[]);
  ids.unshift(...Workshop.list(f));if(state.cards.packs)ids.unshift(9000);
  if(f.samples&&!ids.includes(finch))ids.unshift(finch);
  h+=title('Back stock');
  if(!ids.length)h+='<p>No packs left here. '+(f.id?'Send a shipment to '+titleOf(f)+'.':'Trim and pack a harvest first.')+'</p>';
  for(const i of ids){
- let b=btn('Stock 1','flstock-'+i,count(f)>=size(f))+btn('Fill','flfill-'+i,count(f)>=size(f),!f.sales?'firstFill':'');
+ let b=btn('Stock 1','flstock-'+i,count(f)>=size(f))+btn('Fill '+Math.min(free,amount(f,i)),'flfill-'+i,count(f)>=size(f),!f.sales?'firstFill':'');
  if(f.kit[1])b+=btn(f.runner===i?'Stop runner':'Auto','flrun-'+i);
  if(f.kit[4])b+=btn(f.feature===i?'Featured':'Feature','flfeature-'+i,f.feature===i);
- h+='<div class="row saleLine"><div>'+Workshop.titleFor(i)+' × '+amount(f,i)+'<small>'+(i===finch&&f.samples?'Includes '+f.samples+' samples':f.runner===i?'Kit’s refill priority':'Available')+'</small></div><div class="saleChoices">'+b+'</div></div>'
+ h+='<div class="row saleLine"><div>'+Workshop.titleFor(i)+' × '+amount(f,i)+'<small>'+(i===finch&&f.samples?'Includes '+f.samples+' samples':f.runner===i?'Kit’s refill priority':i>=5000&&i<9000?'Counter • Stock on shelf for solo sales':'Available')+'</small></div><div class="saleChoices">'+b+'</div></div>'
  }
  if(f.runner!=null)h+=row('Kit • Auto refill',Workshop.titleFor(f.runner),btn('Stop','flrun-'+f.runner));
  if(f.kit[4])for(const id of new Set(f.stock.map(p=>p.id)))if(!ids.includes(id))h+=row(Workshop.titleFor(id),'Spotlight',btn(f.feature===id?'Featured':'Feature','flfeature-'+id,f.feature===id));
- return h+btn('Trading cards • Buy packs','go-cards',false,'wide')+btn('Workshop • Make or buy products','go-workshop',false,'wide')+btn('Grow room','flsupply',false,'wide')
+ h+=row('Build shelves','Sales shelf +2 • Case rack +'+rackSize(f)+'. Place it, Save, then return here to Fill.',btn('Build','build'));
+ h+=title('Shop storage')+'<p>'+capacityLine(i)+'. Includes deliveries, back stock, shelves and flower held by shoppers. Four case racks can display a full delivery.</p>';
+ return h+btn('Trading cards • Buy packs','go-cards',false,'wide')+btn('Legal grow room','flsupply',false,'wide')
  }
  function design(f){
- let h=spread('Make it yours',fmt(state.cash))+'<p>Fittings belong to '+titleOf(f)+'. Collect sales here or spend your shared cash. A second lane needs both a till and a cashier.</p>';
- h+=btn('Expand shop • '+(depth(f,0)+depth(f,1))+' / 6','go-flexpand',false,'wide')+btn('Build • Move and place furniture','build',false,'wide')+Showcase.link();
+ let h=spread(titleOf(f),fmt(state.cash))+'<p>Upgrade this branch. For a second lane buy the till and hire Nia. Tap your balance for sales and receipts.</p>';
+ const rank=f.tillLevel||0,currentTier=till(f),next=tills[rank+1];
+ h+=title('Checkout speed • '+currentTier.seconds+'s')+
+ row(currentTier.name+(next?' → '+next.name:''),next?'Both lanes • '+currentTier.seconds+'s → '+next.seconds+'s per basket. New arrivals every '+next.gap+'s when stocked.':'Top speed • Both lanes take 1 second.',btn(next?'Upgrade '+fmt(next.cost):'Max speed','fltill-'+(rank+1),!next||state.cash<next.cost))+
+ '<p>Tap a waiting shopper, then scan each item to finish early. Leave it to the cashier to finish automatically.</p>';
+ h+=btn('Expand shop • '+(depth(f,0)+depth(f,1)-2*included(f.id))+' / 6','go-flexpand',false,'wide')+Showcase.link();
  fittings.slice(0,15).forEach(([name,cost,desc],i)=>{
  const style=i>=5&&i<=7||i>=11,needs=i===3&&!f.kit[2]||i===8&&!f.kit[0]||i>=9&&i<=10&&!f.kit[i-1];
  h+=row(name,desc,btn(f.kit[i]?style?(i>=11?!f.hiddenDecor?.[i]:f.theme===i)?'Remove':'Apply':'Installed':needs?i===3?'Till first':i===10?'Wing first':'Rack first':'View '+fmt(cost),'flbuy-'+i,!!(f.kit[i]&&!style||needs)))
@@ -334,26 +424,39 @@ const Floor=(()=>{
  return h
  }
  function ledger(f){
- let h=spread('Shift journal',fmt(f.revenue))+'<p>'+f.sales+' paid • '+f.miss+' walked out • '+f.lost+' missed at the door</p>';
- h+=btn('Statistics • All locations','go-reports',false,'wide');
- h+='<p>Rush hour brings 12 visitors in 60 seconds. Each staffed till serves one every 8 seconds. Refill before a visitor walks out. Your previous sign setting returns at the bell.</p>';
- for(const [i,r] of f.history.entries())h+=row(i?'Earlier rush':'Latest rush',r.sales+' paid • '+r.miss+' walked out • '+r.lost+' blocked',fmt(r.revenue));
+ let h=spread(titleOf(f),fmt(f.revenue))+'<p>'+f.sales+(f.sales===1?' checkout':' checkouts')+' • '+f.bundles+' multi-item basket'+(f.bundles===1?'':'s')+' • '+f.miss+' walked out</p>';
+ h+=btn('Statistics • All locations','go-reports',false,'wide')+title('Recent receipts');
+ if(!f.receipts.length)h+='<p>Paid baskets appear here. Pair shelf items with accessories for a tip.</p>';
+ for(const r of f.receipts)h+=row(regulars[r.who][0]+' • '+names(r.ids||[r.id]),(r.lane?'Nia':'Jo')+' • '+r.why+(r.tip?' • '+fmt(r.tip)+' tip':'')+(r.loyalTip?' • '+fmt(r.loyalTip)+' loyalty':'')+(r.mood?'<br>'+CustomerRep.result(r.mood):'')+(r.date?' • '+Records.label(r.date):''),fmt(r.total));
  h+=title('Signature collection');
  signatures.forEach(([name,,,,,clue],i)=>{
  const id=finch+i,stamp=state.floorStamps[id],signed=stamp?.paid>=5&&(stamp.people&(stamp.people-1));
  h+=row(seedTitle(id),state.owned[id]?(signed?'★ Signature earned':(stamp?.paid||0)+' sales • 5 to two buyers for a stamp'):clue,btn(state.owned[id]?'Buy seeds':'Locked','flseed-'+id,!state.owned[id]))
  });
- h+=title('Regulars');
- regulars.forEach(([name,job],i)=>h+=row(name+' • '+job,f.journal[i].join('<br>')||'No visits yet',f.visits[i]+' paid'));
- h+=title('Recent receipts');
- for(const r of f.receipts)h+=row('#'+r.no+' • '+regulars[r.who][0]+' • '+Workshop.titleFor(r.id),(r.lane?'Nia':'Jo')+' • '+r.why+' • Day '+(1+Math.floor(r.at/90)),fmt(r.total));
+ h+=title('Regulars')+'<p>Matching a request earns 10 rep. Miss it and lose 5. Every 10 above 50 adds 2% to matching baskets across all branches.</p>';
+ regulars.forEach(([name,job],i)=>h+=row(name+' • '+job,CustomerRep.meter('s'+i)+'Next • '+CustomerRep.label(CustomerRep.shop(i))+'<br>'+(f.journal[i].join('<br>')||'No visits yet'),f.visits[i]+' paid'));
  return h
  }
- const panels={flexpand:['Expand shop',()=>expand(current())],flstock:['Stock the shop',()=>inventory(current())],fldesign:['Fittings',()=>design(current())],flbook:['Journal',()=>ledger(current())]};
+ function branches(){
+ let h=title('Visit another dispensary');
+ state.legal.branches.forEach((b,i)=>{
+ if(!b)return;
+ const f=state.floorData[i+1],people=f?.guests.filter(g=>g.phase!=='leave')||[],waiting=people.filter(g=>g.phase==='ready').length;
+ const status=(f?.open?'Open':'Closed')+' • '+(f?.stock.length||0)+' on shelf • '+sumStock(b.stock)+' stored';
+ h+=row(stores[i].name,status+'<br>'+people.length+' inside • '+waiting+' at till',btn(i+1===active?'Here':'Visit','flvisit-'+(i+1),i+1===active))
+ });
+ return h+btn('Buy stores & send stock','go-legal',false,'wide')
+ }
+ const panels={branches:['Switch stores',branches],flexpand:['Expand shop',()=>expand(current())],flstock:['Inventory',()=>inventory(current())],fldesign:['Manage shop',()=>design(current())],flbook:['Store sales',()=>ledger(current())]};
  function command(what,n){
  if(what==='flvisit'){show(n);return}
  const f=current();if(!f)return;
  switch(what){
+ case 'fltill':{
+ const upgrade=tills[n];if(!upgrade||n!==(f.tillLevel||0)+1||!purchase(upgrade.cost))return;
+ f.tillLevel=n;f.next=Math.min(f.next,state.seconds+upgrade.gap);
+ sound('win');break
+ }
  case 'flbuy':{
  const item=fittings[n];if(!item||n>=15&&(f.kit[n]||n>=17&&!f.kit[n-2])||n===3&&!f.kit[2]||n===8&&!f.kit[0]||n>=9&&n<=10&&!f.kit[n-1])return;
  if(n===14&&f.layout?.items.some(p=>!p.stored&&Math.abs(p.x)>4.6&&Math.abs(p.z-1.94)<1.25)){toast('Move furniture away from the speakers first');return}
@@ -370,6 +473,7 @@ const Floor=(()=>{
  case 'flseed':if(state.owned[n]){hide();openPanel('shop');Empire.command('family','4',4)}break;
  case 'flrun':if(f.kit[1])f.runner=f.runner===n?null:n;break;
  case 'flfeature':if(f.kit[4])f.feature=n;break;
+ case 'flclear':f.stock=f.stock.filter(p=>{if(p.id!==n)return true;release(f,p);return false});break;
  case 'flreturn':{
  const idx=f.stock.findIndex(p=>p.no===n);
  if(idx>=0)release(f,f.stock.splice(idx,1)[0]);break
@@ -389,19 +493,20 @@ const Floor=(()=>{
  save();update();if(modal)drawPanel()
  }
  function bind(){
- $('visitShop').onclick=()=>{
- const el=$('visitShop'),id=el.dataset.shop;
- if(id===''){if(Empire.legal())show();return}
+ $('shopSignals').onclick=e=>{
+ const el=e.target.closest('[data-shop]');if(!el)return;
+ const id=el.dataset.shop;
+ if(id==='all'){openPanel('legal');return}
  show(+id);
  if(el.dataset.notice==='empty'&&active===+id)openPanel('flstock')
  };
+ $('scanItem').onclick=e=>scan(current(),Number(e.currentTarget.dataset.uid));
  $('floorBack').onclick=hide;
  $('fitCancel').onclick=()=>{const section=draft>=15;draft=-1;hud();openPanel(section?'flexpand':'fldesign')};
  $('fitCommit').onclick=()=>{if(draft>=0)command('flbuy',draft)};
- $('door').onclick=()=>{const f=current();if(!f.rush){if(f.open)f.open=false;else start(f,false)}sound('click');hud();save()};
- $('rush').onclick=()=>{start(current(),true);sound('win');hud();save()};
+ $('door').onclick=()=>{const f=current();if(f.open)f.open=false;else start(f);sound('click');hud();save()};
  $('restock').onclick=()=>{const f=current();if(f.samples&&!f.sales&&count(f)<size(f))command('flfill',finch);else openPanel('flstock')};
- $('floorHint').onclick=()=>{const g=current().guests.find(g=>g.phase==='ready');if(g)checkout(g.uid);else if($('floorHint').dataset.help==='stock')$('restock').click();else if($('floorHint').dataset.help==='door')$('door').click();else{follow=0;hud()}};
+ $('floorHint').onclick=()=>{const g=current().guests.find(g=>g.phase==='ready');if(g)checkout(g.uid);else if($('floorHint').dataset.help==='stock')$('restock').click();else if($('floorHint').dataset.help==='door')$('door').click();else if($('floorHint').dataset.help==='accessories')openPanel('accessories');else{follow=0;hud()}};
  for(const i of [0,1])$('serve'+i).onclick=e=>checkout(Number(e.currentTarget.dataset.uid))
  }
  function checkout(uid){
@@ -413,7 +518,9 @@ const Floor=(()=>{
  if(draft>=0)return;
  const hit=Yard.pickShop(x,y);
  if(current().guests.some(g=>g.uid===hit&&g.phase==='ready'))checkout(hit);
+ else if(current().guests.some(g=>g.uid===hit&&g.phase==='pay'))scan(current(),hit);
  else if(hit==='shelf')openPanel('flstock');
+ else if(hit==='accessories')openPanel('accessories');
  else if(hit==='till')openPanel('flbook');
  else follow=hit===follow?0:hit||0
  }
@@ -442,5 +549,5 @@ const Floor=(()=>{
  return sales
  }
  }
- return {depth,count,baseSize,size,get index(){return Math.max(0,active)},setup,show,hide,command,hud,bind,tap,render,panels,tick,inStore,recap,get active(){return active>=0}}
+ return {service,basket,included,rackSize,depth,count,baseSize,size,get index(){return Math.max(0,active)},setup,show,hide,command,hud,bind,tap,render,panels,tick,inStore,recap,get active(){return active>=0}}
 })();

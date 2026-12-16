@@ -29,12 +29,13 @@ const assert=require('node:assert/strict');
  console.log('Manual checkout, split receipts, reload and $60 shelf passed');
  await p.evaluate(()=>{state.cash=5000000;state.legal.clerk=true;putRetail(state.legal.branches[0].stock,finch,32,1)});
  for(const i of [1,2,3,5,8,9,11,12,13,14]){await click('[data-open="fldesign"]');await cmd('flbuy-'+i);await click('#fitCommit')}
- await click('#restock');await cmd('flrun-546');await cmd('flfill-546');await click('#rush');
+ await click('#restock');await cmd('go-accessories');await cmd('mk-case3');await cmd('mk-case0');await cmd('mk-case1');await cmd('mk-case2');
+ await cmd('go-flstock');await cmd('flrun-546');await cmd('flfill-546');await click('#door');
  await p.evaluate(()=>advance(8));await shot('vinyl');
  await p.setViewportSize({width:390,height:844});await shot('shop-mobile');
- await p.evaluate(()=>advance(55));await click('[data-open="flbook"]');await shot('receipts');
- const result=await p.evaluate(()=>{const f=state.floorData[1];return [f.report,f.sales,Floor.inStore(1)+(state.legal.branches[0].stock[finch]?.n||0)+f.sales-2,state.owned[finch+5]]});
- console.log(result);assert.equal(result[2],32);assert.ok(result[0].sales>=10);assert.ok(result[3]);
+ await p.evaluate(()=>advance(145));await click('#shopSales');await shot('receipts');
+ const result=await p.evaluate(()=>{const f=state.floorData[1];return [f.bundles,f.sales,Floor.inStore(1)+(state.legal.branches[0].stock[finch]?.n||0)+f.receipts.flatMap(r=>r.ids||[r.id]).filter(id=>id===finch).length,state.owned[finch+5]]});
+ console.log(result);assert.equal(result[2],32);assert.ok(result[0]>=10);assert.ok(result[3]);
  await click('#close');await click('#floorBack');
  await p.setViewportSize({width:1280,height:800});await p.evaluate(()=>{state.co.xp=500;Rig.change("fit");state.owned[finch+1]=true;for(let i=0;i<6;i++)slots()[i]=slot(finch+i,1);selected=0;save()});
  await shot('signatures');
@@ -43,8 +44,8 @@ const assert=require('node:assert/strict');
  await cmd('flvisit-2');await click('#restock');await cmd('flfill-0');
  assert.equal(await p.evaluate(()=>space(1)),0);
  await click('#door');await p.evaluate(()=>advance(7));await click('#floorBack');await p.evaluate(()=>advance(32));
- assert.ok(await p.evaluate(()=>space(1)>=2&&space(1)===state.legal.branches[1].orders));
- console.log('Rush, runner, store capacity, background sales and dispensary accounting passed');
+ assert.ok(await p.evaluate(()=>space(1)>=2&&space(1)===state.floorData[2].receipts.reduce((n,r)=>n+r.ids.length,0)&&state.legal.branches[1].orders===state.floorData[2].sales));
+ console.log('Baskets, runner, store capacity, background sales and dispensary accounting passed');
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();
