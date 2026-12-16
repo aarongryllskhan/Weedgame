@@ -104,7 +104,7 @@ const assert=require('node:assert/strict');
  await p.evaluate(()=>advance(61));
  assert.equal((await get()).lots[0][1].progress,0);
  assert.ok((await get()).lots[0][0].progress>dry.lots[0][0].progress);
- await p.evaluate(()=>{state.cash+=3500000;state.co.xp=18*34**2});
+ await p.evaluate(()=>{state.cash+=3500000;state.co.xp=xpForLevel(35)});
  await click('#location');await cmd('lot-1');await shot('garage');await p.keyboard.press('5');await cmd('equip');await cmd('rig-fit');await click('#close');
  await p.keyboard.press('5');await cmd('fill');await cmd('sow-0');
  await p.keyboard.press('1');await cmd('tab-2');
@@ -138,7 +138,7 @@ const assert=require('node:assert/strict');
  assert.equal((await get()).league.trophies.length,1);
  await p.reload();await wait("document.getElementById('loading').hidden");
  assert.equal((await get()).lots[3].length,80);
- await p.evaluate(()=>{state.cash=3e12;state.co.xp=900000;state.sold=200000});
+ await p.evaluate(()=>{state.cash=3e12;state.co.xp=xpForLevel(150);state.sold=200000});
  await p.keyboard.press('3');
  for(let i=1;i<=7;i++){await cmd('claim');if(i<7){await cmd('city-'+i);await cmd('lot-'+(i*4));await p.keyboard.press('3')}}
  assert.equal(await p.evaluate(()=>modal),'win');

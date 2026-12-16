@@ -129,9 +129,63 @@ function retailPanel(){
  html+=row('Retail manager','Level 15 • auto checkout and restocking at open stores. You choose which shop to supply.',btn(l.clerk?l.auto?'On':'Off':'Hire $75k','clerk',!l.clerk&&(state.cash<75000||playerLevel()<15)))
  return html
 }
+// Shared storage is independent of the footprint of a specific farm.
+const warehouseTiers=[
+ {space:0},{space:250,level:5,price:1200},{space:1250,level:14,price:25000},
+ {space:5250,level:26,price:300000},{space:21250,level:45,price:4000000},
+ {space:85250,level:75,price:60000000}
+];
+const warehouseSpace=()=>warehouseTiers[state.supply?.warehouse||0].space;
+const warehouseOffer=()=>warehouseTiers[(state.supply.warehouse||0)+1];
+// Only sell packed Underground stock. Keep eight of each and move the cheapest first.
+function surplusQuote(){
+ let left=stock()-Math.floor(capacity()*.6),amount=0,n=0;
+ const lines=[];
+ if(left>0&&Empire.street()){
+ const lots=state.stock.flatMap((count,id)=>count>8?[{id,count,unit:rate(id)*(state.co.quality[id]??1)}]:[]);
+ for(const {id,count,unit} of lots.sort((a,b)=>a.unit-b.unit)){
+ const qty=Math.min(left,count-8);
+ lines.push({id,qty});amount+=Math.floor(qty*unit*.6);n+=qty;left-=qty;
+ if(!left)break
+ }
+ }
+ return {lines,n,amount}
+}
+function sellSurplus(auto=false){
+ const {lines,n,amount}=surplusQuote();
+ if(!n||!Number.isSafeInteger(amount)||amount<=0)return;
+ for(const line of lines){
+ state.stock[line.id]-=line.qty;recordStrain(line.id,line.qty)
+ }
+ state.supply.cleared=(state.supply.cleared||0)+n;
+ state.sold+=n;Records.sale(amount);add(amount);
+ if(!auto){sound('money');toast(n+' baggies sold • +'+fmt(amount))}
+}
+function storageOptions(){
+ const next=warehouseOffer(),tier=state.supply.warehouse||0;
+ let h=row('Warehouse • '+tier+' / 5',next?'Add '+(next.space-warehouseSpace()).toLocaleString('en-US')+' spaces across both operations • Level '+next.level:'Fully expanded',
+ next?btn(fmt(next.price),'warehouse',playerLevel()<next.level||state.cash<next.price):'Max');
+ if(!Empire.street())return h;
+ const {n,amount}=surplusQuote(),on=state.supply.pickup;
+ h+=row('Underground surplus',n?'Sell '+n+' baggies • Cheapest first':'Available above 60% packed Underground stock',
+ btn(n?'Sell '+fmt(amount):'Sell','surplus',!n));
+ h+='<p>Sell down to 60% of farm capacity at 60% of normal value. Keep at least 8 of each variety. Loose buds, tins and legal stock stay put.</p>';
+ h+=row('Clerk pickup'+(on&&!employed('shop')?' • Paused':''),state.items.shop?'Every 30s your active clerk checks for 80% packed Underground stock and sells the surplus, even away.':'Hire a sales clerk for automatic surplus sales at 80%.',
+ state.items.shop?btn(on?'Turn off':'Enable','pickup'):btn('Crew','crew'));
+ return h
+}
 function legalAction(what,id,n){
  const l=state.legal;
  switch(what){
+ case 'warehouse':{
+ const offer=warehouseOffer();
+ if(offer&&playerLevel()>=offer.level&&purchase(offer.price)){
+ state.supply.warehouse=(state.supply.warehouse||0)+1;toast('Warehouse expanded • '+capacity()+' spaces')
+ }
+ break
+ }
+ case 'pickup':if(Empire.street()&&state.items.shop)state.supply.pickup=!state.supply.pickup;break;
+ case 'surplus':if(modal==='stash')sellSurplus();break;
  case 'supplyto':delivery(state.site,n);break;
  case 'from':delivery(n,state.legal.last);break;
  case 'dest':branch=n;shipmentSize=1;break;
@@ -166,13 +220,17 @@ function stashLedger(){
 }
 function stashPage(){
  const v=stashLedger();
- let h=spread('Farm storage',used()+' / '+capacity());
+ const taken=used(),limit=capacity();
+ let h=spread('Farm storage',taken+' / '+limit);
+ h+='<div class="meter"><i style="width:'+Math.min(100,taken/limit*100)+'%;background:'+(taken>=limit*.85?'#ff9140':'#b0f256')+'"></i></div>';
+ if(taken>=limit*.85)h+='<p>'+Math.max(0,limit-taken)+' spaces left. Expand storage, sell baggies or send packed legal stock to a store.</p>';
  for(const law of [false,true]){
  if(law?!Empire.legal():!Empire.street())continue;
  const n=law?v.trimmed:v.loose-v.trimmed;
  h+=row(law?'Legal':'Underground',n+' loose buds • '+(law?v.farms:v.door)+' baggies',law===Empire.licensed()?btn('Pack','pack',!n):btn('Visit','lot-'+Empire.homeRoom(law)))
  }
  if(state.co.products.length)h+=row('Collector tins',state.co.products.length+' tins • 4 spaces each',4*state.co.products.length);
+ h+=storageOptions();
  if(Empire.legal()){
  h+=title('Dispensaries');
  if(v.farms)h+=btn('Send stock • '+v.farms+' packed','from-'+state.site,false,'wide');

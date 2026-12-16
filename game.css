@@ -661,6 +661,8 @@ body.building #yard:active{cursor:grabbing}
 #supplies button:first-child{color:#80ddff}
 #supplies button:last-child,#supplies button:last-child b{color:var(--yellow)}
 #supplies button:nth-child(-n+2) .empty{color:#ff9566}
+#supplies #bagsLeft.nearFull{color:#ff965a}
+#bagsLeft.nearFull:after{content:' !'}
 #controls #supplies svg{width:1.65rem;height:1.65rem}
 @media(max-width:680px) and (orientation:portrait){
  #supplies{width:95vw;justify-content:space-around}

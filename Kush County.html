@@ -667,6 +667,8 @@ body.building #yard:active{cursor:grabbing}
 #supplies button:first-child{color:#80ddff}
 #supplies button:last-child,#supplies button:last-child b{color:var(--yellow)}
 #supplies button:nth-child(-n+2) .empty{color:#ff9566}
+#supplies #bagsLeft.nearFull{color:#ff965a}
+#bagsLeft.nearFull:after{content:' !'}
 #controls #supplies svg{width:1.65rem;height:1.65rem}
 @media(max-width:680px) and (orientation:portrait){
  #supplies{width:95vw;justify-content:space-around}
@@ -2697,10 +2699,16 @@ function useTicket(k){
  if(boosted(k)||!state.league.tickets||adBusy)return;
  state.league.tickets--;startBoost(k)
 }
+function tasksToTicket(){
+ const n=state.league.manual;
+ for(const target of [6,18,42,90])if(n<target)return target-n;
+ return 60-(n-90)%60
+}
 function boostOptions(){
  let html=spread('Power-ups',state.league.tickets+' tickets');
  html+=row('Plant All • 1 Golden Nug',nugBalance()+' • Fill this room once with one variety.',btn('Tasks','work'));
- html+='<p>Earn tickets from contracts or every six hands-on tasks. Use one ticket or finish an optional video. The timer runs while you’re away.</p>';
+ const left=tasksToTicket();
+ html+='<p>Next ticket in '+left+' hands-on '+(left===1?'task':'tasks')+'. Water, trim or finish packing by hand. Contracts also pay tickets. Boost timers run while you’re away.</p>';
  for(const [k,name,description] of [['speed','Time warp','2× growth for 10 minutes'],['double','Bumper crop','2× yield on harvests for 5 minutes']]){
  const on=boosted(k);
  html+=row(name,description,on?'<b class="green">'+clockLabel(remaining(k))+'</b>':btn('1 ticket','use-'+k,!state.league.tickets||adBusy)+btn('Video','ad-'+k,!hasAd()||adBusy))
@@ -3036,9 +3044,63 @@ function retailPanel(){
  html+=row('Retail manager','Level 15 • auto checkout and restocking at open stores. You choose which shop to supply.',btn(l.clerk?l.auto?'On':'Off':'Hire $75k','clerk',!l.clerk&&(state.cash<75000||playerLevel()<15)))
  return html
 }
+// Shared storage is independent of the footprint of a specific farm.
+const warehouseTiers=[
+ {space:0},{space:250,level:5,price:1200},{space:1250,level:14,price:25000},
+ {space:5250,level:26,price:300000},{space:21250,level:45,price:4000000},
+ {space:85250,level:75,price:60000000}
+];
+const warehouseSpace=()=>warehouseTiers[state.supply?.warehouse||0].space;
+const warehouseOffer=()=>warehouseTiers[(state.supply.warehouse||0)+1];
+// Only sell packed Underground stock. Keep eight of each and move the cheapest first.
+function surplusQuote(){
+ let left=stock()-Math.floor(capacity()*.6),amount=0,n=0;
+ const lines=[];
+ if(left>0&&Empire.street()){
+ const lots=state.stock.flatMap((count,id)=>count>8?[{id,count,unit:rate(id)*(state.co.quality[id]??1)}]:[]);
+ for(const {id,count,unit} of lots.sort((a,b)=>a.unit-b.unit)){
+ const qty=Math.min(left,count-8);
+ lines.push({id,qty});amount+=Math.floor(qty*unit*.6);n+=qty;left-=qty;
+ if(!left)break
+ }
+ }
+ return {lines,n,amount}
+}
+function sellSurplus(auto=false){
+ const {lines,n,amount}=surplusQuote();
+ if(!n||!Number.isSafeInteger(amount)||amount<=0)return;
+ for(const line of lines){
+ state.stock[line.id]-=line.qty;recordStrain(line.id,line.qty)
+ }
+ state.supply.cleared=(state.supply.cleared||0)+n;
+ state.sold+=n;Records.sale(amount);add(amount);
+ if(!auto){sound('money');toast(n+' baggies sold • +'+fmt(amount))}
+}
+function storageOptions(){
+ const next=warehouseOffer(),tier=state.supply.warehouse||0;
+ let h=row('Warehouse • '+tier+' / 5',next?'Add '+(next.space-warehouseSpace()).toLocaleString('en-US')+' spaces across both operations • Level '+next.level:'Fully expanded',
+ next?btn(fmt(next.price),'warehouse',playerLevel()<next.level||state.cash<next.price):'Max');
+ if(!Empire.street())return h;
+ const {n,amount}=surplusQuote(),on=state.supply.pickup;
+ h+=row('Underground surplus',n?'Sell '+n+' baggies • Cheapest first':'Available above 60% packed Underground stock',
+ btn(n?'Sell '+fmt(amount):'Sell','surplus',!n));
+ h+='<p>Sell down to 60% of farm capacity at 60% of normal value. Keep at least 8 of each variety. Loose buds, tins and legal stock stay put.</p>';
+ h+=row('Clerk pickup'+(on&&!employed('shop')?' • Paused':''),state.items.shop?'Every 30s your active clerk checks for 80% packed Underground stock and sells the surplus, even away.':'Hire a sales clerk for automatic surplus sales at 80%.',
+ state.items.shop?btn(on?'Turn off':'Enable','pickup'):btn('Crew','crew'));
+ return h
+}
 function legalAction(what,id,n){
  const l=state.legal;
  switch(what){
+ case 'warehouse':{
+ const offer=warehouseOffer();
+ if(offer&&playerLevel()>=offer.level&&purchase(offer.price)){
+ state.supply.warehouse=(state.supply.warehouse||0)+1;toast('Warehouse expanded • '+capacity()+' spaces')
+ }
+ break
+ }
+ case 'pickup':if(Empire.street()&&state.items.shop)state.supply.pickup=!state.supply.pickup;break;
+ case 'surplus':if(modal==='stash')sellSurplus();break;
  case 'supplyto':delivery(state.site,n);break;
  case 'from':delivery(n,state.legal.last);break;
  case 'dest':branch=n;shipmentSize=1;break;
@@ -3073,13 +3135,17 @@ function stashLedger(){
 }
 function stashPage(){
  const v=stashLedger();
- let h=spread('Farm storage',used()+' / '+capacity());
+ const taken=used(),limit=capacity();
+ let h=spread('Farm storage',taken+' / '+limit);
+ h+='<div class="meter"><i style="width:'+Math.min(100,taken/limit*100)+'%;background:'+(taken>=limit*.85?'#ff9140':'#b0f256')+'"></i></div>';
+ if(taken>=limit*.85)h+='<p>'+Math.max(0,limit-taken)+' spaces left. Expand storage, sell baggies or send packed legal stock to a store.</p>';
  for(const law of [false,true]){
  if(law?!Empire.legal():!Empire.street())continue;
  const n=law?v.trimmed:v.loose-v.trimmed;
  h+=row(law?'Legal':'Underground',n+' loose buds • '+(law?v.farms:v.door)+' baggies',law===Empire.licensed()?btn('Pack','pack',!n):btn('Visit','lot-'+Empire.homeRoom(law)))
  }
  if(state.co.products.length)h+=row('Collector tins',state.co.products.length+' tins • 4 spaces each',4*state.co.products.length);
+ h+=storageOptions();
  if(Empire.legal()){
  h+=title('Dispensaries');
  if(v.farms)h+=btn('Send stock • '+v.farms+' packed','from-'+state.site,false,'wide');
@@ -3144,9 +3210,31 @@ function setupCompany(){
  research:[],badges:[],theme:0,decor:[0],quality:{},discoveries:0,products:[],orders:0,
  mutations:0,manualTrims:0,event:-1,nextEvent:240,eventEnd:0,races:[],eventNumber:0,
  seasonClaimed:-1,spent:0};
+ // Convert old saves once, preserving both the level and progress within it.
+ const c=state.co;
+ if(!c.levelCurve){
+ const n=Math.floor(Math.sqrt(c.xp/18)),part=(c.xp-18*n*n)/(18*(2*n+1));
+ c.xp=xpForLevel(n+1)+Math.floor(part*(xpForLevel(n+2)-xpForLevel(n+1))+.000001);
+ c.levelCurve=2
+ }
  while(state.visits.length<people.length)state.visits.push(0)
 }
-const playerLevel=()=>Math.floor(Math.sqrt(state.co.xp/18))+1;
+function xpForLevel(level){
+ return 18*(level-1)**2+Math.round(.72*Math.max(0,level-10)**3)
+}
+function playerLevel(){
+ const xp=state.co.xp;
+ let lo=1,hi=Math.floor(Math.sqrt(xp/18))+2;
+ while(hi-lo>1){
+ const mid=Math.floor((lo+hi)/2);
+ if(xpForLevel(mid)<=xp)lo=mid;else hi=mid
+ }
+ return lo
+}
+function levelProgress(level){
+ const start=xpForLevel(level),next=xpForLevel(level+1);
+ return 100*(state.co.xp-start)/(next-start)
+}
 const brand=()=>Math.min(10,Math.floor(state.co.rep/15));
 const tier=i=>state.co.gear[i];
 const ability=i=>Math.min(5,Math.floor(Math.sqrt(state.co.staff[i]/16)));
@@ -3189,12 +3277,36 @@ const badges=[
 ];
 function title(text){return '<h3>'+text+'</h3>'}
 function link(label,dest){return btn(label,'go-'+dest,false,'hubLink')}
+// Preview the next purchase or seed at its actual gate, even between long district goals.
+function nextMilestone(level){
+ let next;
+ function consider(lv,name){
+ if(lv>level&&(!next||lv<next.lv))next={lv,name}
+ }
+ for(const id of shopGear)if(!state.items[id])consider(upgrades[id][3],upgrades[id][0]);
+ for(const id of employees){
+ const offer=Empire.promotion(id);
+ if(offer)consider(offer.level,upgrades[id][0]+' rank '+(Empire.tier(id)+1))
+ }
+ const press=nextPress();
+ if(press)consider(press.level,'Press • '+press.size+' per pull');
+ equipment.forEach((id,i)=>{
+ const offer=spareOffer(i);
+ if(offer)consider(offer.level,upgrades[id][0]+' parts')
+ });
+ for(const id of shopSeeds)if(!state.owned[id]&&strains[id].level>level){
+ consider(strains[id].level,strains[id].name+' • Sales goal required');break
+ }
+ consider(150,'Prestige • Own all districts');
+ return next?'Level '+next.lv+' • '+next.name:''
+}
 function hq(){
  const s=state,c=s.co,l=playerLevel(),v=stashLedger();
  const item=(label,desc,cmd,symbol)=>'<button class="businessItem" data-cmd="'+cmd+'">'+icon(symbol)+'<span>'+label+'<small>'+desc+'</small></span><b>›</b></button>';
- let h=spread('Level '+l,c.rep+' reputation')+'<div class="meter"><i style="width:'+Math.min(100,100*c.xp/(18*l*l))+'%"></i></div><small>'+c.xp+' / '+18*l*l+' XP</small>';
+ let h=spread('Level '+l,c.rep+' reputation')+'<div class="meter"><i style="width:'+levelProgress(l)+'%"></i></div><small>'+(xpForLevel(l+1)-c.xp).toLocaleString('en-US')+' XP to level '+(l+1)+'</small>';
  h+='<div class="tabs">'+['Today','Upgrades','Collection'].map((label,i)=>'<button class="tab '+(i===tab?'':'off')+'" data-cmd="tab-'+i+'">'+label+'</button>').join('')+'</div>';
  if(tab===0){
+ const next=nextMilestone(l);if(next)h+='<p>'+next+'</p>';
  if(eventActive(c.event))h+=row(...businessEvents[c.event],clockLabel(c.eventEnd-s.seconds));
  if(Empire.legal()){
  if(v.farms)h+=item('Send stock',v.farms+' packed at your farms','from-'+s.site,'bag');
@@ -5084,11 +5196,12 @@ const Empire=(()=>{
  const u=state.supply;
  u.cursor??={};
  const n=state.lots.length*80;
+ let free;
  for(let k=0;k<n;k++){
  const key=((u.cursor[role]||0)+k)%n,s=Math.floor(key/80),i=key%80;
  const lot=state.lots[s],crop=lot?.[i];
  if(!crop||crop.seed===null||crop===Bench.target)continue;
- if(role==='waterer'?crop.water||crop.rig?.mode!=null||!u.water:crop.progress<1||used()+harvestSize(crop)>capacity())continue;
+ if(role==='waterer'?crop.water||crop.rig?.mode!=null||!u.water:crop.progress<1||harvestSize(crop)>(free??=capacity()-used()))continue;
  u.cursor[role]=(key+1)%n;
  const p=lot[i];
  if(role==='waterer'){water(p);state.co.staff[0]++}
@@ -5130,7 +5243,7 @@ const Empire=(()=>{
  case 'nexttrim':selected=slots().findIndex(p=>p.progress>=1);if(selected<0)selected=0;else{closePanel();action(true)}break
  }
  }
- return {milestone,recordSale,canBuy,init,setup,refresh,requirement,siteName,licensed,homeRoom,second,legal,street,gate,crew,choose,sowMenu,plant,plot,grow,places,genes,map,unlockable,supply,available,tier,team,shift,animate,command,get orbit(){return orbit},get count(){return choices.length},home(){city=homeCity()}}
+ return {milestone,recordSale,canBuy,init,setup,refresh,requirement,siteName,licensed,homeRoom,second,legal,street,gate,crew,choose,sowMenu,plant,plot,grow,places,genes,map,unlockable,supply,available,tier,promotion,team,shift,animate,command,get orbit(){return orbit},get count(){return choices.length},home(){city=homeCity()}}
 })();
 </script>
 <script>'use strict';
@@ -6335,7 +6448,7 @@ function save(){
  state.stamp=Date.now();state.selected=selected;
  try{localStorage.setItem(key,JSON.stringify(state));canSave=true}catch{canSave=false}
 }
-const stock=()=>state.stock.reduce((a,b)=>a+b,0),capacity=()=>Math.max(80,totalPlots()*10)*(state.items.stash?2+.5*tier(1):1)+20*state.rooms.reduce((n,r)=>n+(r?.layout?Build.extras('locker',r.layout).length:0),0);
+const stock=()=>state.stock.reduce((a,b)=>a+b,0),capacity=()=>warehouseSpace()+Math.max(80,totalPlots()*10)*(state.items.stash?2+.5*tier(1):1)+20*state.rooms.reduce((n,r)=>n+(r?.layout?Build.extras('locker',r.layout).length:0),0);
 const day=()=>1+Math.floor(state.seconds/90),qty=i=>strains[i].qty+(state.items.yield?2+tier(2):0);
 const harvestSize=p=>(qty(p.seed)+Number(p.bloom>=.75)+(p.fed?2:0)+Math.floor(state.league.levels[2]/2)+(p.rig?.bonus??0))*(p.rig?.mult??1)*(boosted('double')?2:1);
 const clusters=p=>Math.min(10,harvestSize(p));
@@ -6514,6 +6627,7 @@ function advance(dt){
  if(p.progress>=1&&p.repeat&&!employed('crew'))trim(p,false)
  }
  Empire.team(prev);
+ if(state.supply.pickup&&employed('shop')&&Math.floor(prev/30)!==Math.floor(state.seconds/30)&&stock()>=capacity()*.8)sellSurplus(true);
  if(Empire.street()&&employed('shop')&&!['sell','studio','orders','workshop','flstock'].includes(modal)&&(stock()||state.co.products.length||Workshop.amount(state.floorData[0]))&&Empire.shift('shop')){
  if(!state.queue.length)arrive();
  state.co.staff[3]++;if(state.co.products.length){tinSale(0);return}
@@ -6531,14 +6645,14 @@ let recapPending='',simulatingAway=false;
 function away(){
  calendar();let elapsed=Math.min(research(5)?28800:3600,(Date.now()-state.stamp)/1000);
  const duration=elapsed,before=state.cash;
- const stats=()=>[state.watered,state.picked,state.planted,state.packedTotal,state.sold,state.co.staff[3],badgeCount(),Object.values(state.floorData).reduce((n,f)=>n+f.sales,0)];
+ const stats=()=>[state.watered,state.picked,state.planted,state.packedTotal,state.sold,state.co.staff[3],badgeCount(),Object.values(state.floorData).reduce((n,f)=>n+f.sales,0),state.supply.cleared||0];
  const prior=stats();
  simulatingAway=true;Floor.recap(true);
  while(elapsed>0){advance(Math.min(1,elapsed));elapsed-=1}
  checkGoals(true);
  Floor.recap(false);simulatingAway=false;
  if((duration>=60||duration>=10&&stats().some((v,i)=>v>prior[i]))&&state.tour===7){
- const labels=['Plants watered','Harvests trimmed','Seeds planted','Baggies sealed','Items sold','Door orders served','Strain badges earned','Shop checkouts'];
+ const labels=['Plants watered','Harvests trimmed','Seeds planted','Baggies sealed','Items sold','Door orders served','Strain badges earned','Shop checkouts','Of items sold • surplus baggies'];
  const jobs=stats().map((n,i)=>n-prior[i]);
  recapPending=spread(clockLabel(duration)+' away','+'+fmt(state.cash-before))+
  '<p>Across all properties, including automatic equipment</p>'+
@@ -6560,8 +6674,9 @@ function relocate(a,b){
  sound('grow');toast('Plant moved');save();update()
 }
 function endJob(msg){
+ const bonus=tasksToTicket()===1;
  state.league.manual++;
- if(state.league.manual%6===0){state.league.tickets++;toast('Hands-on bonus • +1 boost ticket!')}
+ if(bonus){state.league.tickets++;toast('Hands-on bonus • +1 boost ticket!')}
  sound('grow');toast(msg);checkGoals();save();update()
 }
 function bagJob(){
@@ -6595,7 +6710,7 @@ function action(direct=false){
 
  }else if(!p.water)startWater(p);
  else if(p.progress>=1){
- if(used()+harvestSize(p)>capacity()){openPanel(legalCount()?'legal':state.loose.length?'work':'sell');toast('Make space in storage');return}
+ if(used()+harvestSize(p)>capacity()){openPanel('stash');toast('Need '+(used()+harvestSize(p)-capacity())+' more spaces');return}
  Bench.open('trim',p,clusters(p),()=>{
  const batch=trim(p,employed('crew'));if(!batch)return;
  endJob('Trimmed '+batch.n+' buds');
@@ -6692,6 +6807,7 @@ function update(){
  put('money',s.cash>=(small?10000:1000000)?'$'+compactValue.format(s.cash):fmt(s.cash));
  put('buds',compactValue.format(ledger.roomLoose));
  const seeds=Object.values(s.supply.seeds).reduce((n,q)=>n+q,0);
+ $('bagsLeft').classList.toggle('nearFull',used()>=capacity()*.85);
  for(const [id,value] of [['waterLeft',s.supply.water],['seedsLeft',seeds],['bagsLeft',ledger.roomPacked],['nugsLeft',s.league.goldenNugs]]){
  put(id,compactValue.format(value));$(id).classList.toggle('empty',value===0)
  }
@@ -6699,9 +6815,9 @@ function update(){
  put('capacity',ledger.roomLoose===1?' bud':' buds');
  put('day','Day '+compactValue.format(day()));
  put('level','LV. '+playerLevel());put('title',districts[s.district][2]);
- const level=playerLevel(),startXP=18*(level-1)**2,nextXP=18*level**2;
+ const level=playerLevel();
  announceShopLevel(level);
- $('xp').style.width=(100*(s.co.xp-startXP)/(nextXP-startXP))+'%';
+ $('xp').style.width=levelProgress(level)+'%';
  put('incident',eventActive(s.co.event)?businessEvents[s.co.event][0]:'');
  if(viewing){
  put('deskMoney',fmt(s.cash));put('deskStock',ledger.roomLoose+' loose '+(ledger.roomLoose===1?'bud':'buds')+' • '+ledger.roomPacked+(ledger.roomPacked===1?' baggie':' baggies'));

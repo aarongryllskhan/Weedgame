@@ -67,7 +67,7 @@ const assert=require('node:assert/strict');
  await cmd('go-hq');await cmd('go-rivals');await cmd('rank-1');await cmd('go-hq');await cmd('tab-1');await cmd('go-staff');await click('#close');
  await click('#league');await cmd('edition');await click('#close');
  s=await get();assert.equal(s.co.gear[0],1);assert.ok(s.owned[262]);assert.equal(s.co.orders,1);assert.equal(s.co.research.length,2);
- await p.evaluate(()=>{state.district=7;state.co.xp=500000});
+ await p.evaluate(()=>{state.district=7;state.co.xp=xpForLevel(150)});
  await click('#hq');await cmd('tab-1');await cmd('go-prestige');await cmd('go-confirm');await cmd('restart');
  s=await get();assert.equal(s.co.prestige,1);assert.ok(s.owned[262]);assert.equal(s.cash,0);
  console.log('Research, genetics, gear, processing, orders, seasonal reward and prestige passed');

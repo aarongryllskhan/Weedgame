@@ -53,9 +53,31 @@ function setupCompany(){
  research:[],badges:[],theme:0,decor:[0],quality:{},discoveries:0,products:[],orders:0,
  mutations:0,manualTrims:0,event:-1,nextEvent:240,eventEnd:0,races:[],eventNumber:0,
  seasonClaimed:-1,spent:0};
+ // Convert old saves once, preserving both the level and progress within it.
+ const c=state.co;
+ if(!c.levelCurve){
+ const n=Math.floor(Math.sqrt(c.xp/18)),part=(c.xp-18*n*n)/(18*(2*n+1));
+ c.xp=xpForLevel(n+1)+Math.floor(part*(xpForLevel(n+2)-xpForLevel(n+1))+.000001);
+ c.levelCurve=2
+ }
  while(state.visits.length<people.length)state.visits.push(0)
 }
-const playerLevel=()=>Math.floor(Math.sqrt(state.co.xp/18))+1;
+function xpForLevel(level){
+ return 18*(level-1)**2+Math.round(.72*Math.max(0,level-10)**3)
+}
+function playerLevel(){
+ const xp=state.co.xp;
+ let lo=1,hi=Math.floor(Math.sqrt(xp/18))+2;
+ while(hi-lo>1){
+ const mid=Math.floor((lo+hi)/2);
+ if(xpForLevel(mid)<=xp)lo=mid;else hi=mid
+ }
+ return lo
+}
+function levelProgress(level){
+ const start=xpForLevel(level),next=xpForLevel(level+1);
+ return 100*(state.co.xp-start)/(next-start)
+}
 const brand=()=>Math.min(10,Math.floor(state.co.rep/15));
 const tier=i=>state.co.gear[i];
 const ability=i=>Math.min(5,Math.floor(Math.sqrt(state.co.staff[i]/16)));
@@ -98,12 +120,36 @@ const badges=[
 ];
 function title(text){return '<h3>'+text+'</h3>'}
 function link(label,dest){return btn(label,'go-'+dest,false,'hubLink')}
+// Preview the next purchase or seed at its actual gate, even between long district goals.
+function nextMilestone(level){
+ let next;
+ function consider(lv,name){
+ if(lv>level&&(!next||lv<next.lv))next={lv,name}
+ }
+ for(const id of shopGear)if(!state.items[id])consider(upgrades[id][3],upgrades[id][0]);
+ for(const id of employees){
+ const offer=Empire.promotion(id);
+ if(offer)consider(offer.level,upgrades[id][0]+' rank '+(Empire.tier(id)+1))
+ }
+ const press=nextPress();
+ if(press)consider(press.level,'Press • '+press.size+' per pull');
+ equipment.forEach((id,i)=>{
+ const offer=spareOffer(i);
+ if(offer)consider(offer.level,upgrades[id][0]+' parts')
+ });
+ for(const id of shopSeeds)if(!state.owned[id]&&strains[id].level>level){
+ consider(strains[id].level,strains[id].name+' • Sales goal required');break
+ }
+ consider(150,'Prestige • Own all districts');
+ return next?'Level '+next.lv+' • '+next.name:''
+}
 function hq(){
  const s=state,c=s.co,l=playerLevel(),v=stashLedger();
  const item=(label,desc,cmd,symbol)=>'<button class="businessItem" data-cmd="'+cmd+'">'+icon(symbol)+'<span>'+label+'<small>'+desc+'</small></span><b>›</b></button>';
- let h=spread('Level '+l,c.rep+' reputation')+'<div class="meter"><i style="width:'+Math.min(100,100*c.xp/(18*l*l))+'%"></i></div><small>'+c.xp+' / '+18*l*l+' XP</small>';
+ let h=spread('Level '+l,c.rep+' reputation')+'<div class="meter"><i style="width:'+levelProgress(l)+'%"></i></div><small>'+(xpForLevel(l+1)-c.xp).toLocaleString('en-US')+' XP to level '+(l+1)+'</small>';
  h+='<div class="tabs">'+['Today','Upgrades','Collection'].map((label,i)=>'<button class="tab '+(i===tab?'':'off')+'" data-cmd="tab-'+i+'">'+label+'</button>').join('')+'</div>';
  if(tab===0){
+ const next=nextMilestone(l);if(next)h+='<p>'+next+'</p>';
  if(eventActive(c.event))h+=row(...businessEvents[c.event],clockLabel(c.eventEnd-s.seconds));
  if(Empire.legal()){
  if(v.farms)h+=item('Send stock',v.farms+' packed at your farms','from-'+s.site,'bag');

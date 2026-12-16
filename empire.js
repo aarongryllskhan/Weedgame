@@ -264,11 +264,12 @@ const Empire=(()=>{
  const u=state.supply;
  u.cursor??={};
  const n=state.lots.length*80;
+ let free;
  for(let k=0;k<n;k++){
  const key=((u.cursor[role]||0)+k)%n,s=Math.floor(key/80),i=key%80;
  const lot=state.lots[s],crop=lot?.[i];
  if(!crop||crop.seed===null||crop===Bench.target)continue;
- if(role==='waterer'?crop.water||crop.rig?.mode!=null||!u.water:crop.progress<1||used()+harvestSize(crop)>capacity())continue;
+ if(role==='waterer'?crop.water||crop.rig?.mode!=null||!u.water:crop.progress<1||harvestSize(crop)>(free??=capacity()-used()))continue;
  u.cursor[role]=(key+1)%n;
  const p=lot[i];
  if(role==='waterer'){water(p);state.co.staff[0]++}
@@ -310,5 +311,5 @@ const Empire=(()=>{
  case 'nexttrim':selected=slots().findIndex(p=>p.progress>=1);if(selected<0)selected=0;else{closePanel();action(true)}break
  }
  }
- return {milestone,recordSale,canBuy,init,setup,refresh,requirement,siteName,licensed,homeRoom,second,legal,street,gate,crew,choose,sowMenu,plant,plot,grow,places,genes,map,unlockable,supply,available,tier,team,shift,animate,command,get orbit(){return orbit},get count(){return choices.length},home(){city=homeCity()}}
+ return {milestone,recordSale,canBuy,init,setup,refresh,requirement,siteName,licensed,homeRoom,second,legal,street,gate,crew,choose,sowMenu,plant,plot,grow,places,genes,map,unlockable,supply,available,tier,promotion,team,shift,animate,command,get orbit(){return orbit},get count(){return choices.length},home(){city=homeCity()}}
 })();

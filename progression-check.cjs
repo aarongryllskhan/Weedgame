@@ -188,7 +188,7 @@ const assert=require('node:assert/strict');
  assert.ok(await kit.isDisabled());
  await tap('#close');await tap('#marker');
  assert.deepEqual(await p.evaluate(()=>[playerLevel(),state.watered,state.cash]),[8,2,2499]);
- await p.evaluate(()=>{state.cash=5000;state.co.xp=180000;update()});await tap('#marker');
+ await p.evaluate(()=>{state.cash=5000;state.co.xp=xpForLevel(101);update()});await tap('#marker');
  assert.equal(await p.evaluate(()=>state.watered),2);
  await p.evaluate(()=>{state.co.xp=882;update()});
  await tap('[data-open="work"]');await cmd('shopgear');await shot('phone-tap-upgrade');
@@ -203,7 +203,7 @@ const assert=require('node:assert/strict');
  console.log('Touch hold, cancellation, starter reload and paid level 8 tap watering passed');
  // Check the underlying purchase paths even if a locked button cannot be pressed.
  await p.evaluate(()=>{
- const level=n=>state.co.xp=18*(n-1)**2;
+ const level=n=>state.co.xp=xpForLevel(n);
  const test=(cmd,lv,cost,owned)=>{
  level(lv);state.co.xp--;state.cash=cost;command(cmd);
  if(owned()||state.cash!==cost)throw Error(cmd+' early at '+playerLevel());
@@ -230,6 +230,26 @@ const assert=require('node:assert/strict');
  await p.reload();await ready();
  assert.deepEqual(await p.evaluate(()=>[pressSize(),tier(0),Empire.tier('waterer'),state.items.tapWater]),[32,4,4,true]);
  console.log('Press, gear, spare parts and all four staff ranks passed level, price and ownership checks');
+ await p.evaluate(()=>{
+ for(let l=2;l<=151;l++){
+ state.co.xp=xpForLevel(l)-1;if(playerLevel()!==l-1)throw Error('Early level '+l);
+ state.co.xp++;if(playerLevel()!==l||levelProgress(l)!==0)throw Error('Missing level '+l)
+ }
+ state.league.manual=0;
+ const initial=state.league.tickets;
+ for(let i=0;i<151;i++){
+ const count=[6,18,42,90,150].filter(n=>n<=i).length;
+ if(state.league.tickets!==initial+count)throw Error('Ticket at '+i);
+ endJob('Manual job')
+ }
+ delete state.co.levelCurve;
+ state.co.xp=18*74**2+9*149;save()
+ });
+ for(let pass=0;pass<2;pass++){
+ await p.reload();await ready();
+ assert.deepEqual(await p.evaluate(()=>[playerLevel(),Math.round(levelProgress(playerLevel())),state.co.levelCurve]),[75,50,2])
+ }
+ console.log('XP boundaries, legacy level conversion and manual ticket pacing passed');
  assert.deepEqual(errors,[]);
  console.log('Phone HUD, filter colours, press and licence gates, saves, foil and all 30 prints passed',result[2])
  }finally{await browser.close()}

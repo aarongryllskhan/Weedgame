@@ -97,7 +97,7 @@ function save(){
  state.stamp=Date.now();state.selected=selected;
  try{localStorage.setItem(key,JSON.stringify(state));canSave=true}catch{canSave=false}
 }
-const stock=()=>state.stock.reduce((a,b)=>a+b,0),capacity=()=>Math.max(80,totalPlots()*10)*(state.items.stash?2+.5*tier(1):1)+20*state.rooms.reduce((n,r)=>n+(r?.layout?Build.extras('locker',r.layout).length:0),0);
+const stock=()=>state.stock.reduce((a,b)=>a+b,0),capacity=()=>warehouseSpace()+Math.max(80,totalPlots()*10)*(state.items.stash?2+.5*tier(1):1)+20*state.rooms.reduce((n,r)=>n+(r?.layout?Build.extras('locker',r.layout).length:0),0);
 const day=()=>1+Math.floor(state.seconds/90),qty=i=>strains[i].qty+(state.items.yield?2+tier(2):0);
 const harvestSize=p=>(qty(p.seed)+Number(p.bloom>=.75)+(p.fed?2:0)+Math.floor(state.league.levels[2]/2)+(p.rig?.bonus??0))*(p.rig?.mult??1)*(boosted('double')?2:1);
 const clusters=p=>Math.min(10,harvestSize(p));
@@ -276,6 +276,7 @@ function advance(dt){
  if(p.progress>=1&&p.repeat&&!employed('crew'))trim(p,false)
  }
  Empire.team(prev);
+ if(state.supply.pickup&&employed('shop')&&Math.floor(prev/30)!==Math.floor(state.seconds/30)&&stock()>=capacity()*.8)sellSurplus(true);
  if(Empire.street()&&employed('shop')&&!['sell','studio','orders','workshop','flstock'].includes(modal)&&(stock()||state.co.products.length||Workshop.amount(state.floorData[0]))&&Empire.shift('shop')){
  if(!state.queue.length)arrive();
  state.co.staff[3]++;if(state.co.products.length){tinSale(0);return}
@@ -293,14 +294,14 @@ let recapPending='',simulatingAway=false;
 function away(){
  calendar();let elapsed=Math.min(research(5)?28800:3600,(Date.now()-state.stamp)/1000);
  const duration=elapsed,before=state.cash;
- const stats=()=>[state.watered,state.picked,state.planted,state.packedTotal,state.sold,state.co.staff[3],badgeCount(),Object.values(state.floorData).reduce((n,f)=>n+f.sales,0)];
+ const stats=()=>[state.watered,state.picked,state.planted,state.packedTotal,state.sold,state.co.staff[3],badgeCount(),Object.values(state.floorData).reduce((n,f)=>n+f.sales,0),state.supply.cleared||0];
  const prior=stats();
  simulatingAway=true;Floor.recap(true);
  while(elapsed>0){advance(Math.min(1,elapsed));elapsed-=1}
  checkGoals(true);
  Floor.recap(false);simulatingAway=false;
  if((duration>=60||duration>=10&&stats().some((v,i)=>v>prior[i]))&&state.tour===7){
- const labels=['Plants watered','Harvests trimmed','Seeds planted','Baggies sealed','Items sold','Door orders served','Strain badges earned','Shop checkouts'];
+ const labels=['Plants watered','Harvests trimmed','Seeds planted','Baggies sealed','Items sold','Door orders served','Strain badges earned','Shop checkouts','Of items sold • surplus baggies'];
  const jobs=stats().map((n,i)=>n-prior[i]);
  recapPending=spread(clockLabel(duration)+' away','+'+fmt(state.cash-before))+
  '<p>Across all properties, including automatic equipment</p>'+
@@ -322,8 +323,9 @@ function relocate(a,b){
  sound('grow');toast('Plant moved');save();update()
 }
 function endJob(msg){
+ const bonus=tasksToTicket()===1;
  state.league.manual++;
- if(state.league.manual%6===0){state.league.tickets++;toast('Hands-on bonus • +1 boost ticket!')}
+ if(bonus){state.league.tickets++;toast('Hands-on bonus • +1 boost ticket!')}
  sound('grow');toast(msg);checkGoals();save();update()
 }
 function bagJob(){
@@ -357,7 +359,7 @@ function action(direct=false){
 
  }else if(!p.water)startWater(p);
  else if(p.progress>=1){
- if(used()+harvestSize(p)>capacity()){openPanel(legalCount()?'legal':state.loose.length?'work':'sell');toast('Make space in storage');return}
+ if(used()+harvestSize(p)>capacity()){openPanel('stash');toast('Need '+(used()+harvestSize(p)-capacity())+' more spaces');return}
  Bench.open('trim',p,clusters(p),()=>{
  const batch=trim(p,employed('crew'));if(!batch)return;
  endJob('Trimmed '+batch.n+' buds');
@@ -454,6 +456,7 @@ function update(){
  put('money',s.cash>=(small?10000:1000000)?'$'+compactValue.format(s.cash):fmt(s.cash));
  put('buds',compactValue.format(ledger.roomLoose));
  const seeds=Object.values(s.supply.seeds).reduce((n,q)=>n+q,0);
+ $('bagsLeft').classList.toggle('nearFull',used()>=capacity()*.85);
  for(const [id,value] of [['waterLeft',s.supply.water],['seedsLeft',seeds],['bagsLeft',ledger.roomPacked],['nugsLeft',s.league.goldenNugs]]){
  put(id,compactValue.format(value));$(id).classList.toggle('empty',value===0)
  }
@@ -461,9 +464,9 @@ function update(){
  put('capacity',ledger.roomLoose===1?' bud':' buds');
  put('day','Day '+compactValue.format(day()));
  put('level','LV. '+playerLevel());put('title',districts[s.district][2]);
- const level=playerLevel(),startXP=18*(level-1)**2,nextXP=18*level**2;
+ const level=playerLevel();
  announceShopLevel(level);
- $('xp').style.width=(100*(s.co.xp-startXP)/(nextXP-startXP))+'%';
+ $('xp').style.width=levelProgress(level)+'%';
  put('incident',eventActive(s.co.event)?businessEvents[s.co.event][0]:'');
  if(viewing){
  put('deskMoney',fmt(s.cash));put('deskStock',ledger.roomLoose+' loose '+(ledger.roomLoose===1?'bud':'buds')+' • '+ledger.roomPacked+(ledger.roomPacked===1?' baggie':' baggies'));
