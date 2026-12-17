@@ -13,7 +13,7 @@ const Showcase=(()=>{
  while(draft.ids.length<3)draft.ids.push(null);
  slot=0;wide=false
  }
- const link=()=>row('Card display case',saved()?'Move, recolour or change the cards':'Hang three cards here • '+fmt(cost),btn(saved()?'Edit':'Design','go-display'));
+ const link=()=>row('Card display case',saved()?'Move, recolour or change the cards':'Hang three cards here • '+fmt(cost),btn(saved()?'Edit':'Set up case','go-display'));
  function act(k){
  const i=+k.slice(1);
  if(k[0]==='s')slot=i;
@@ -40,14 +40,14 @@ const Showcase=(()=>{
  const buy=btn(saved()?'Save placement':'Buy & hang • '+fmt(cost),'case-hang',!saved()&&state.cash<cost);
  if(tab===1)return '<div class="wallControls">'+place+'<div class="spread">'+btn('Edit','tab-0')+btn(wide?'Zoom in':'Room view','case-wide')+buy+'</div></div>';
  const name=Floor.active?stores[Floor.index-1].name:Empire.siteName(state.site);
- let h=spread(name,fmt(state.cash))+finish;
+ let h=spread(name,fmt(state.cash))+'<p>Choose a frame colour. Select a slot, then tap a card below. Preview it on the wall to choose a position and save.</p>'+finish;
  h+='<div class="displayMock" style="--frame:'+finishes[draft.style][1]+';--mat:'+finishes[draft.style][2]+'">'+draft.ids.map((id,i)=>'<button class="'+(slot===i?'selected':'')+'" data-cmd="case-s'+i+'"><span class="artWindow">'+(id==null?'+':Cards.print(id))+'</span>'+(id==null?'Slot '+(i+1):Cards.names[id])+'</button>').join('')+'</div>';
  h+=btn('Preview on wall','tab-1',false,'wide');
  if(!saved())h+='<p>One case per location • '+fmt(cost)+' includes all finishes and free moves.</p>';
- h+=spread('Choose for slot '+(slot+1),btn('Clear','case-clear',draft.ids[slot]==null));
+ h+=spread('Choose for slot '+(slot+1),btn('Clear slot','case-clear',draft.ids[slot]==null));
  if(!owned.length)h+='<p>Collect a card to fill this case. You can display the same card in multiple rooms.</p>';
  h+='<div class="collect">'+owned.map(i=>'<button class="print" data-cmd="case-i'+i+'" style="--tone:'+Cards.colors[Cards.tier(i)]+'"><span class="artWindow">'+Cards.print(i)+'</span>'+Cards.names[i]+'</button>').join('')+'</div>';
- return h+btn('View album & packs','go-cards',false,'wide')+(saved()?.hung?btn('Take down','case-remove',false,'wide danger'):'')
+ return h+btn('View album & packs','go-cards',false,'wide')+(saved()?.hung?btn('Store case for free','case-remove',false,'wide danger'):'')
  }
  // Both scenes share the card atlas. Only redraw the case texture when its contents change.
  let atlas;

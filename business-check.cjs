@@ -57,7 +57,7 @@ const assert=require('node:assert/strict');
  await p.evaluate(()=>{putRetail(state.legal.farms[32],0,80,1);source=32;branch=0;product=0;shipmentSize=49;sendStock()});
  assert.equal((await get()).legal.shipments.length,0);
  console.log('Split shipments, capacity, save in transit, retail and clerk passed');
- await click('#hq');await shot('headquarters');await cmd('tab-1');await cmd('go-gear');await cmd('go-shop');await cmd('tab-1');await cmd('buy-speed');await cmd('tab-0');await cmd('packseed-266');await click('#close');
+ await click('#hq');await shot('headquarters');await cmd('tab-1');await cmd('go-gear');await cmd('shopgear');assert.equal(await p.evaluate(()=>tab),1);await cmd('buy-speed');await cmd('tab-0');await cmd('packseed-266');await click('#close');
  await click('#hq');await cmd('tab-1');await cmd('go-gear');await cmd('spare-0');await cmd('spare-0');await cmd('merge-0');
  await click('#close');await click('#collection');await cmd('go-genes');await cmd('mix');assert.equal((await get()).co.discoveries,1);await cmd('go-collection');
  await cmd('go-book');await click('#close');await click('#hq');await cmd('tab-1');await cmd('go-research');await cmd('tech-0');await cmd('tech-2');await cmd('go-hq');await cmd('go-decor');await cmd('theme-2');await click('#close');

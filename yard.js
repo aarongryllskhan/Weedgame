@@ -1048,7 +1048,7 @@ function stashModel(){
  box(g,0x282136,0,1.194,0,2.38,.07,1.35);
  for(let j of [-1,1])box(g,steel,j*1.16,1.27,0,.06,.17,1.39);
  box(g,0x181423,0,.77,.742,1.85,.53,.086);
- const plaque=decal(g,label(['CASH','BUDS','BAGGIES'][d+1],['#a4fc57','#ffde31','#8ff7f4'][d+1],'#181423',158,484),0,.77,.789,1.84,.53);
+ const plaque=decal(g,label(['CASH','BUDS','POUCHES'][d+1],['#a4fc57','#ffde31','#8ff7f4'][d+1],'#181423',158,484),0,.77,.789,1.84,.53);
  plaque.material.transparent=false;plaque.material.depthWrite=true;
  for(let k of [-1,1])cyl(g,0xffc848,k*1.05,.64,.746,.066,.067,8,1,PI/2)
  }

@@ -92,16 +92,16 @@ const Rig=(()=>{
  function lighting(r){
  const draw=load(r),limit=power(r),spare=limit-draw,uv=profile(r);
  const railLoad=lightDraw(r);
- let html='<div class="powerReadout" style="--uv:#'+uv.tint.toString(16)+'">'+
+ let html='<p>Lights limit how many pots you can use. A power cabinet lets you run more lights and equipment.</p><div class="powerReadout" style="--uv:#'+uv.tint.toString(16)+'">'+
  '<div class="spread"><h2>⚡ '+draw+' / '+limit+' power</h2><b>'+spare+' free</b></div>'+
  '<div class="meter watts"><i style="width:'+100*draw/limit+'%"></i></div>'+
  '<small>UV lights '+railLoad+'   •   Hydro '+(draw-railLoad-Number(r.spot>=0))+'   •   Spotlight '+Number(r.spot>=0)+'</small></div>';
- html+=row('UV coverage • '+fitted(r)+' / '+coverage(r)+' used',r.light>0?r.light+(r.light===1?' rail':' rails')+' • 4 pots per rail':r.light===0?'Starter lamp • 2 pots':'Install a starter lamp first',btn('Pots','tab-1'));
+ html+=row('Lights for '+coverage(r)+' pots • '+fitted(r)+' in use',r.light>0?r.light+(r.light===1?' rail':' rails')+' • 4 pots per rail':r.light===0?'Starter lamp • 2 pots':'Install a starter lamp first',btn('Pots','tab-1'));
  if(coverage(r)<r.pots.length){
  const need=nextRail(r),cost=r.light<0?65:120;
- html+=row(r.light<0?'Starter lamp':r.light===0?'Upgrade to a UV rail':'Add a UV rail','Lights '+Math.min(r.pots.length,coverage({...r,light:r.light+1}))+' total • +'+need+' power',btn(need>spare?'Need '+(need-spare)+' power':fmt(cost),'rig-light',need>spare||state.cash<cost))
+ html+=row(r.light<0?'Starter lamp':r.light===0?'Upgrade to a UV rail':'Add a UV rail','Covers '+Math.min(r.pots.length,coverage({...r,light:r.light+1}))+' pots in total • Uses '+need+' extra power',btn(need>spare?'Need '+(need-spare)+' power':'Buy '+fmt(cost),'rig-light',need>spare||state.cash<cost))
  }
- html+=row('Power cabinet','Adds 3 power to this room',btn('Add $260','rig-box',state.cash<260));
+ html+=row('Power cabinet','Adds 3 power to this room',btn('Buy $260','rig-box',state.cash<260));
  html+=title('UV mode • '+(r.light>0?uv.name:'Needs a rail'));
  html+='<div class="lightChoices">'+profiles.map((mode,i)=>{
  const required=load({...r,uv:i})-limit;
@@ -116,37 +116,37 @@ const Rig=(()=>{
  const button=(name,key,price,off=false)=>btn(name+(price?' '+fmt(price):''),'rig-'+key,off||state.cash<price);
  function hydroButton(key,label,power,off=false){
  const {level,cost}=hydro[key],locked=playerLevel()<level;
- return button(locked?'Lv '+level:needs(r,power)?'Power first':label,key,cost,locked||off||needs(r,power))
+ return button(locked?'Lv '+level:needs(r,power)?'Need power':label,key,cost,locked||off||needs(r,power))
  }
  let h=spread(Empire.siteName(state.site),fmt(state.cash))+'<div class="tabs">'+['Power','Pots & hydro','Cycles'].map((t,i)=>filterButton(t,'tab-'+i,tab===i)).join('')+'</div>';
  if(tab===0){
  h+=lighting(r)+Empire.expansion();
- if(q.n)h+=row('Fit remaining sockets',q.n+' pots • '+q.rails+' UV rail'+(q.rails===1?'':'s')+' • '+q.boxes+' power cabinet'+(q.boxes===1?'':'s'),button('Fit all','fit',q.cost));
+ if(q.n)h+=row('Equip every empty square',q.n+' pots • '+q.rails+' UV rail'+(q.rails===1?'':'s')+' • '+q.boxes+' power cabinet'+(q.boxes===1?'':'s'),button('Fit all','fit',q.cost));
  return h
  }
- h+=grid();
+ h+='<p>Choose a square below. + is an empty pot, − is bare floor and H is a linked pot.</p>'+grid();
  if(tab===1){
- h+=row('Socket '+(i+1)+' • '+(a?'Hydro '+(a.left+1)+' + '+(a.left+2):installed(i)?'Soil pot':'Bare floor'),!installed(i)?'Needs a pot and lamp coverage':plotStatus(p),installed(i)?btn('Grow','work'):cost(r,i)<0?btn('UV lights','tab-0'):button('Pot','pot',60));
+ h+=row('Square '+(i+1)+' • '+(a?'Hydro '+(a.left+1)+' + '+(a.left+2):installed(i)?'Soil pot':'Bare floor'),!installed(i)?'Needs a pot and lamp coverage':plotStatus(p),installed(i)?btn('Grow','work'):cost(r,i)<0?btn('UV lights','tab-0'):button('Buy pot','pot',60));
 
  if(a){
  const current=modes[a.mode];
  h+=title('Hydroponics • linked pair');
- h+=row(current[0]+' • '+current[1]+' power',a.pump?'Water left • '+state.supply.water:a.due?'Filling • '+clockLabel(a.due-state.seconds):a.tank+' / 4 charges • 1 per plant',a.pump?'Online':button('Refill','water',0,!!a.due||a.tank===4||state.supply.water<4-a.tank));
+ h+=row(current[0]+' • '+current[1]+' power',a.pump?'Water left • '+state.supply.water:a.due?'Filling • '+clockLabel(a.due-state.seconds):a.tank+' / 4 charges • 1 per plant',a.pump?'Online':button(a.due?'Filling':a.tank===4?'Full':state.supply.water<4-a.tank?'Need water':'Refill tank','water',0,!!a.due||a.tank===4||state.supply.water<4-a.tank));
  h+='<div class="filters">'+modes.map(([label,power],j)=>filterButton(label,'rig-mode'+j,a.mode===j,needs(r,power-current[1]))).join('')+'</div><p>Flow adds 1 bud. Sprint gives +55% speed. Heavy adds 3 buds at −14% speed. Prism gives +25 quality. Advanced modes use 3 power.</p>';
- h+=row('One repeat','Auto-trim and restart once per manual planting. Trimmer repeats indefinitely.',button(a.repeat?'On':'Off','repeat',0));
+ h+=row('Repeat once','Trim and replant once after you plant by hand. Keep spare seeds in stock.',button(a.repeat?'Turn off':'Turn on','repeat',0));
  if(!a.pump)h+=row('Continuous pump','Draws from purchased water • +1 power',hydroButton('pump','Install',1));
  h+=row('Start linked pair','Same strain • uses two seeds',button('Choose seeds','pair',0,[a.left,a.left+1].some(j=>slots()[j].seed!==null)));
  }else{
  h+=row('Hydroponic rack',left<0?'Use two empty neighbours. In Build, tap a pot and Align to restore spacing.':('Connect '+(left+1)+' + '+(left+2)+' • 2 power • 4 charges'),hydroButton('rack','Link',2,left<0));
  h+='<p>Linked pots share a strain, a tank and a growth mode. Refill takes 12s. A watering hand refills an empty rack in 5s.</p>'
  }
- h+=row('Spotlight • +15 quality',r.spot>=0?'On socket '+(r.spot+1)+' • tap again to store':'One socket • +1 power',button(r.spot===i?'Store':r.ownsSpot?'Assign':'Buy','spot',r.ownsSpot?0:120,!installed(i)||r.spot<0&&needs(r,1)));
+ h+=row('Spotlight • +15 quality',r.spot>=0?'On square '+(r.spot+1)+'. Select a pot to move the light.':'Lights one pot and uses 1 power',button(r.spot===i?'Put away':r.ownsSpot?'Move here':'Buy','spot',r.ownsSpot?0:120,!installed(i)||r.spot<0&&needs(r,1)));
  return h
  }
- h+=title('Next cycle • '+plant.name);
+ h+=title('Preview for '+plant.name);
  h+='<div class="filters">'+runs.map(([label],j)=>filterButton(label,'rig-run'+j,r.run===j)).join('')+'</div>';
- h+=row(clockLabel(duration(state.active)/v.speed/profile(r).speed)+' • '+((qty(state.active)+v.bonus+Number(r.uv===3)+Math.floor(state.league.levels[2]/2))*v.mult*(boosted('double')?2:1))+' buds','Per plant before feed • '+(capacity()-used())+' storage free',v.quality?'+'+v.quality+' quality':'');
- h+='<p>Room schedule, mode and spotlight apply to the next planting. Active plants keep their settings. Extended takes 5× as long for 2× yield. Overnight takes 24× for 4× yield.</p>';
+ h+=row(clockLabel(duration(state.active)/v.speed/profile(r).speed)+' • '+((qty(state.active)+v.bonus+Number(r.uv===3)+Math.floor(state.league.levels[2]/2))*v.mult*(boosted('double')?2:1))+' buds','Estimated per plant before fertiliser • '+(capacity()-used())+' storage free',v.quality?'+'+v.quality+' quality':'');
+ h+='<p>Choose a cycle for future plants in this room. Quick is normal. Extended takes 5 times as long for twice the buds. Overnight takes 24 times as long for 4 times the buds.</p>';
  return h
  }
  function change(key){

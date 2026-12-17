@@ -112,19 +112,19 @@ const Cards=(()=>{
  const c=state.cards;
  let h=spread(Object.keys(c.owned).length+' / 30 cards',c.foil+' foil'+(tab===3?'':' • '+fmt(state.cash)));
  h+='<div class="tabs">'+['Packs','Album'].map((x,i)=>'<button class="tab '+(tab===i||(i===1&&tab===3)?'':'off')+'" data-cmd="tab-'+i+'">'+x+'</button>').join('')+'</div>';
- if(tab===1)return h+btn('Display at this '+(Floor.active?'shop':'farm'),'go-display',false,'wide')+'<div class="collect">'+ids.map(i=>tile(i)).join('')+'</div>';
+ if(tab===1)return h+btn('Hang cards in this '+(Floor.active?'shop':'farm'),'go-display',false,'wide')+'<div class="collect">'+ids.map(i=>tile(i)).join('')+'</div>';
  if(tab===3){
  h+='<div class="cardViewer">'+btn('‹','card-i'+((detail+29)%30))+tile(detail,true)+btn('›','card-i'+((detail+1)%30))+'</div>';
  if(tier(detail)>=2)h+=Booster.tiltHint();
  h+='<p class="lore">“'+lore[detail]+'”</p><p>'+(detail===crown&&!crownReady()?'County Crown enters the draw from pack 101.':'Booster odds • '+levels[tier(detail)]+' cards have a '+odds[tier(detail)]+'% chance per draw.')+'</p>';
  return h+btn(returnTab?'Back to album':'Back to packs','card-return',false,'wide')
  }
- h+=row('Sealed boosters × '+c.packs,'3 different cards per pack',btn(c.opening?'Resume '+c.opening.shown+'/3':'Open','card-open',!c.packs&&!c.opening));
+ h+=row('Sealed boosters × '+c.packs,'Opening a pack adds 3 different cards to your album.',btn(c.opening?'Resume '+c.opening.shown+'/3':'Open 1 pack','card-open',!c.packs&&!c.opening));
  if(reveal.length)h+='<div class="collect reveal">'+reveal.map(i=>tile(i)).join('')+'</div>';
- h+=row('Buy boosters',Empire.legal()?'Open or resell':'Three cards per pack',btn('1 • $125','card-buy',state.cash<125)+btn('5 • $625','card-box',state.cash<625));
- h+=row('Trade foil for a booster','Duplicates earn 1–5 foil by rarity',btn(foilCost+' foil','card-foil',c.foil<foilCost));
+ h+=row('Buy boosters',Empire.legal()?'Open a pack or sell it sealed for $195 in a store.':'Open packs to collect cards.','<div class="supplyChoices">'+btn('Buy 1 for $125','card-buy',state.cash<125)+btn('Buy 5 for $625','card-box',state.cash<625)+'</div>');
+ h+=row('Trade foil for a booster','Duplicates earn 1–5 foil by rarity',btn('Trade '+foilCost+' foil','card-foil',c.foil<foilCost));
  h+=row('County Crown',crownReady()?'In the Super Rare pool':'Joins the Super Rare pool from pack 101',c.opened+(crownReady()?'':' / 100')+' opened');
- return h+(Empire.legal()?btn('Stock at dispensary • $195 each','card-shop',false,'wide'):'')+'<p>Base odds per draw • '+odds.map((v,i)=>v+'% '+levels[i]).join(', ')+'. No repeats within a pack. The 3 Super Rares share the gold tier.</p>'
+ return h+(Empire.legal()?btn('Open store inventory','card-shop',false,'wide'):'')+'<p>Base odds per draw • '+odds.map((v,i)=>v+'% '+levels[i]).join(', ')+'. No repeats within a pack. The 3 Super Rares share the gold tier.</p>'
  }
  return {setup,act,panel,rip,collect,tile,print,tier,names,levels,colors}
 })();

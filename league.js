@@ -78,9 +78,9 @@ function boostOptions(){
  html+='<p>Next ticket in '+left+' hands-on '+(left===1?'task':'tasks')+'. Water, trim or finish packing by hand. Contracts also pay tickets. Boost timers run while you’re away.</p>';
  for(const [k,name,description] of [['speed','Time warp','2× growth for 10 minutes'],['double','Bumper crop','2× yield on harvests for 5 minutes']]){
  const on=boosted(k);
- html+=row(name,description,on?'<b class="green">'+clockLabel(remaining(k))+'</b>':btn('1 ticket','use-'+k,!state.league.tickets||adBusy)+btn('Video','ad-'+k,!hasAd()||adBusy))
+ html+=row(name,description,on?'<b class="green">'+clockLabel(remaining(k))+'</b>':btn('Use 1 ticket','use-'+k,!state.league.tickets||adBusy)+(hasAd()?btn('Watch video','ad-'+k,adBusy):''))
  }
- if(!hasAd())html+='<p>Videos coming later. You can earn tickets now.</p>';
+
  return html
 }
 function leaguePanel(){
@@ -90,21 +90,21 @@ function leaguePanel(){
  html+='<div class="tabs">'+['Contracts','Lab','Boosts'].map((v,i)=>'<button class="tab '+(i===tab?'':'off')+'" data-cmd="tab-'+i+'">'+v+'</button>').join('')+'</div>';
  if(tab===2)return html+boostOptions();
  const won=state.co.seasonClaimed===season-1;
- if(tab===0)html+=row(editions[(season-1)%4]+' • Limited edition','30 season stars unlock the strain and three tickets',btn(won?'Collected':'Claim','edition',won||l.seasonStars<30));
+ if(tab===0)html+=row(editions[(season-1)%4]+' • Limited edition',Math.min(30,l.seasonStars)+' / 30 stars earned this season. Unlock this strain and 3 tickets.',btn(won?'Collected':'Claim','edition',won||l.seasonStars<30));
  if(tab===1){
  html+='<p>Spend stars on permanent upgrades. You keep them across all seasons.</p>';
  programs.forEach(([title,sub],i)=>{
  const k=l.levels[i],cost=2*(1+k);
- html+=row(title+' • '+k+'/12',sub,btn(k===12?'Max':'★ '+cost,'lab-'+i,k===12||l.stars<cost))
+ html+=row(title+' • '+k+'/12',sub,btn(k===12?'Max':'Upgrade '+cost+' ★','lab-'+i,k===12||l.stars<cost))
  });
  html+=row('Strain badges',badgeCount()+' earned • One per trim up to level 5',btn('View','go-book'));
  return html
  }
- html+=row('Premium • '+nugBalance(),'Earn 1 per week. Claim all three jobs on 5 different days and claim the weekly contract. '+(l.nugClaimed?'Earned this week!':(l.fullDays||0)+' / 5 days • Weekly '+(l.weekly.claimed?'claimed':'pending')),btn('Boosts','tab-2'));
- html+='<p>Resets in '+resetClock()+' • Midnight UTC. Claim stars for the lab and a boost ticket for each job. Weekly jobs pay three tickets.</p>';
+ html+=row(nugBalance(),'Use a Nug to plant several pots at once. Earn one by claiming all daily jobs on 5 days and the weekly contract. '+(l.nugClaimed?'Earned this week!':(l.fullDays||0)+' / 5 days • Weekly '+(l.weekly.claimed?'claimed':'pending')),btn('Boosts','tab-2'));
+ html+='<p>Daily jobs reset in '+resetClock()+' at midnight UTC. Claim stars for Lab and Research upgrades. Each daily job also pays 1 boost ticket, the weekly job pays 3.</p>';
  allJobs().forEach((j,i)=>{
  if(i===3)html+='<h3>Weekly contract • '+(7-l.day%7)+' days left</h3>';
- const n=progressOf(j);html+=row(j.label,n+' / '+j.n,btn(j.claimed?'Claimed':n===j.n?'Claim ★ '+j.prize:'★ '+j.prize,'job-'+i,j.claimed||n<j.n))
+ const n=progressOf(j),label=({manual:'Water, trim or pack by hand',favourites:'Sell favourite strains at the door',sold:'Sell items'})[j.id]||j.label;html+=row(label,n+' / '+j.n+' complete • '+j.prize+' stars',btn(j.claimed?'Claimed':n===j.n?'Claim reward':'In progress','job-'+i,j.claimed||n<j.n))
  });
  const title=l.seasonStars>=500?'Diamond':l.seasonStars>=300?'Gold':l.seasonStars>=120?'Silver':'Bronze';
  html+='<div class="notice">'+title+' • '+l.seasonStars+' season stars <span>'+l.total+' all-time</span></div><p>Earn 120 for Silver, 300 for Gold or 500 for Diamond. Every 13 weeks your season score is archived. Your business and rewards carry over.</p>';
@@ -156,9 +156,10 @@ function feed(all){
  batch.forEach(applyDose);sound('grow')
 }
 function feedPlant(p){
- return row('Fertiliser',p.fed?'Applied • +2 buds and +10 quality.':'Adds 2 buds and 10 quality. Drag Feed across plants to treat several.',btn(p.fed?'Applied':feedCost(1)?'Use $8':'Use 1','feed-one',!canFeed(p)||state.cash<feedCost(1)))
+ if(!canFeed(p)&&!p?.fed)return '';
+ return row('Fertilise '+strains[p.seed].name,p.fed?'Already fed. This plant gets 2 extra buds and 10 more quality.':'One dose adds 2 buds and 10 quality to this plant.',btn(p.fed?'Applied':feedCost(1)?'Buy & use $8':'Use 1 dose','feed-one',!canFeed(p)||state.cash<feedCost(1)))
 }
 function feedOptions(){
  const count=slots().filter(canFeed).length,cost=feedCost(count);
- return feedPlant(slots()[selected])+row('Feed room',count+' eligible • '+state.supply.fertiliser+' doses left',btn(cost?'Pay '+fmt(cost):'Use '+count,'feed-all',!count||state.cash<cost))
+ return feedPlant(slots()[selected])+row('Fertilise this room',count?count+' growing • '+state.supply.fertiliser+' doses left. '+(cost?'Buy missing doses and use them now.':'Uses one dose per plant.'):'No plants need fertiliser. Buy doses in Shop → Seeds and drag Feed across growing plants.',count?btn(cost?'Feed all '+fmt(cost):'Feed all','feed-all',state.cash<cost):btn('Buy fertiliser','tab-0'))
 }

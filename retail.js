@@ -19,7 +19,28 @@ function takeRetail(inv,id,n){
 function openStore(i){
  const l=state.legal,s=stores[i];
  if(!l.license||state.district<i-1||l.branches[i]||l.rep<s.rep||!purchase(s.price))return;
- l.branches[i]={stock:{},sales:0,orders:0};branch=i
+ l.branches[i]={stock:{},sales:0,orders:0};branch=i;
+ if(i===0)giveOpeningStock()
+}
+// Also called after loading a save that may be waiting for its first delivery.
+function giveOpeningStock(){
+ const l=state.legal,b=l.branches[0],f=state.floorData[1];
+ if(!b||state.path!=='street'||b.openingGift!==undefined)return;
+ b.openingGift=null;
+ if(l.revenue||l.history.length||l.shipments.length||b.orders||b.sales||sumStock(b.stock)||f?.sales||f?.seq||f?.stock.length||f?.trip||l.branches.slice(1).some(Boolean))return;
+ // One pouch for the first regular, then enough for a refill or a second shelf.
+ const ids=[0,1].map(seq=>Math.max(0,CustomerRep.shop(CustomerRep.arrival(seq))));
+ b.openingGift=ids;
+ putRetail(b.stock,ids[0],1,1);
+ putRetail(b.stock,ids[1],3,1)
+}
+function openingRequests(f){
+ const gift=state.legal.branches[0]?.openingGift;
+ if(!gift||f?.open||f?.seq||f?.sales)return [];
+ return gift.map((id,seq)=>{
+ const who=CustomerRep.arrival(seq);
+ return {id,name:regulars[who][0],stocked:!!f?.stock.some(p=>p.id===id),matches:CustomerRep.shop(who)===id}
+ })
 }
 let source=0,branch=0,product=0,shipmentSize=1,shippingNote='';
 function inbound(i){return state.legal.shipments.reduce((n,b)=>n+(b.dest===i?b.n:0),0)}
@@ -102,25 +123,29 @@ function deliveryPanel(){
 
  const inv=l.farms[source],ids=Object.keys(inv);
  if(!inv[product])product=Number(ids[0]??0);
- html+=title('From farm')+'<select id="shipFrom" aria-label="Source farm">'+sites.map((s,i)=>state.lots[i]&&(Empire.licensed(i)||sumStock(l.farms[i]))?'<option value="'+i+'" '+(i===source?'selected':'')+'>'+Empire.siteName(i)+' • '+sumStock(l.farms[i])+' packed</option>':'').join('')+'</select>';
- if(ids.length)html+='<select id="shipSeed" aria-label="Packed strain">'+ids.map(k=>'<option value="'+k+'" '+(+k===product?'selected':'')+'>'+strains[k].name+' × '+inv[k].n+'</option>').join('')+'</select>';
- else if(!l.shipments.length)html+='<p>No packed buds here yet. Harvest a licensed crop and pack it at the farm.</p>';
+ html+=title('Choose a legal grow room')+'<select id="shipFrom" aria-label="Source farm">'+sites.map((s,i)=>state.lots[i]&&(Empire.licensed(i)||sumStock(l.farms[i]))?'<option value="'+i+'" '+(i===source?'selected':'')+'>'+Empire.siteName(i)+' • '+sumStock(l.farms[i])+' packed</option>':'').join('')+'</select>';
+ if(ids.length)html+=title('Choose packed stock')+'<select id="shipSeed" aria-label="Packed strain">'+ids.map(k=>'<option value="'+k+'" '+(+k===product?'selected':'')+'>'+strains[k].name+' • '+pouchCount(inv[k].n)+'</option>').join('')+'</select>';
+ else if(!l.shipments.length)html+='<p>No pouches here. Trim a plant in this legal grow room, then choose Grow → Pack.</p>';
  else html+='<p>Your delivery is on the way. Put the pouches on the shelf when they arrive.</p>';
- html+=title('To dispensary • 10s delivery')+routeButtons+(ids.length?'<small>★ Includes the store’s 50% specialty bonus. Prices reflect this batch’s quality.</small>':'');
+ html+=title('Choose a shop • 10 sec delivery')+routeButtons+(ids.length?'<small>Prices are per pouch when sold. A star means the shop pays 50% extra, already included.</small>':'');
  const max=maxSend();shipmentSize=Math.min(max,Math.max(1,shipmentSize));
- if(max)html+=title('Pouches')+'<input type="range" aria-label="Shipment quantity" id="quantity" min="1" max="'+max+'" value="'+shipmentSize+'"><div class="spread">'+btn('One','size-one')+btn('Half','size-half')+btn('Max','size-max')+'</div>'+btn('Send '+shipmentSize+' to '+stores[branch].name,'dispatch',false,'wide');
+ if(max)html+=title('How many pouches?')+'<input type="range" aria-label="Shipment quantity" id="quantity" min="1" max="'+max+'" value="'+shipmentSize+'"><div class="spread">'+btn('1 pouch','size-one')+btn('Half','size-half')+btn('Maximum','size-max')+'</div>'+btn('Send '+shipmentSize+' to '+stores[branch].name,'dispatch',false,'wide');
  else if(ids.length)html+='<p>This branch is full. Sell its stock or select another.</p>';
  for(const b of l.shipments){
  const pct=100-10*Math.ceil(b.due-state.seconds);
  html+=row(Empire.siteName(b.from)+' → '+stores[b.dest].name,b.n+' × '+strains[b.seed].name,clockLabel(b.due-state.seconds))+'<div class="meter"><i style="width:'+pct+'%"></i></div>'
  }
- return html+btn(Floor.active?'Back to shelf':'Visit '+stores[branch].name,Floor.active?'go-flstock':'flvisit-'+(branch+1),false,'wide')
+ return html+btn(Floor.active?'Back to inventory':'Visit '+stores[branch].name,Floor.active?'go-flstock':'flvisit-'+(branch+1),false,'wide')
 }
 function retailPanel(){
  const l=state.legal;
  let html=spread('My stores',fmt(state.cash));
- if(!l.revenue&&!Floor.active)html+=row('Your first shop','Grow legally → Pack → Send stock. After delivery, use Inventory → Fill and open the shop.',btn('Legal room','lot-'+Empire.homeRoom(true)));
- html+='<p>Each shop has its own pouch limit. Deliveries, back stock, shelf items and shoppers’ flower count once. Farm pots and merchandise are separate.</p>';
+ if(!l.revenue&&!Floor.active){
+ const b=l.branches[0];
+ if(b&&(sumStock(b.stock)||Floor.inStore(1)))html+='<div class="notice">'+(b.openingGift?'Roxy’s opening gift • 4 free pouches':'Stock ready at The Green Door')+'<small>Visit The Green Door, stock the shelf in Inventory, then tap Open shop.</small></div>';
+ else html+=row('Your first shop','Pack buds in your legal grow room. Send stock here, then visit the store and choose Inventory → Fill.',btn('Legal grow room','lot-'+Empire.homeRoom(true)))
+ }
+ html+='<p>Select a shop to visit it or send stock. The pouch limit includes deliveries, back room stock, shelves and customers’ baskets. It doesn’t limit growing space.</p>';
  if(shippingNote)html+='<p class="green">'+shippingNote+'</p>';
  for(const [i,b] of l.branches.entries()){
  if(!b)continue;
@@ -129,14 +154,17 @@ function retailPanel(){
  }
   const s=l.branches[branch],v=stores[branch];
  html+='<div class="tabs">'+btn('Visit '+v.name,'flvisit-'+(branch+1))+btn('Send stock','supplyto-'+branch)+'</div>';
- html+=title(v.name)+'<p>'+v.line+' '+fmt(s.sales)+' earned. Bulk orders take '+[8,16,32][Math.min(2,branch)]+' buds for a 35% bonus.</p>';
+ html+=title(v.name)+'<p>'+v.line+' '+fmt(s.sales)+' in total sales.</p>';
+ const orderSize=[8,16,32][Math.min(2,branch)];
+ html+=title('Bulk orders')+'<p>Sell '+orderSize+' pouches of one strain straight from the back room for 35% more. No checkout needed.</p>';
+ if(!sumStock(s.stock))html+='<small>Send a delivery or return pouches from your shelves first.</small>';
  for(const k of Object.keys(s.stock)){
- const single=shopOffer(branch,k,false),bulk=shopOffer(branch,k,true);
- html+=row(strains[k].name+' × '+s.stock[k].n,'Retail on the 3D floor',btn(bulk?'Bulk '+fmt(bulk.amount):'Bulk','bulk-'+k,!bulk))
+ const bulk=shopOffer(branch,k,true);
+ html+=row(strains[k].name,pouchCount(s.stock[k].n)+' in the back room',btn(bulk?'Sell '+orderSize+' for '+fmt(bulk.amount):'Need '+(orderSize-s.stock[k].n)+' more','bulk-'+k,!bulk))
  }
- html+=title('Expand • '+l.rep+' retail reputation');
- stores.forEach((d,i)=>{if(!l.branches[i])html+=row(d.name,d.limit+' flower pouches • 14 × '+(9+3*Floor.included(i+1))+' floor • '+d.rep+' rep',btn(state.district<i-1?districts[i-1][0]:fmt(d.price),'branch-'+i,state.district<i-1||state.cash<d.price||l.rep<d.rep))});
- html+=row('Retail manager','Level 15 • auto checkout and restocking at open stores. You choose which shop to supply.',btn(l.clerk?l.auto?'On':'Off':'Hire $75k','clerk',!l.clerk&&(state.cash<75000||playerLevel()<15)))
+ html+=title('Expand • '+l.rep+' shop rep')+'<p>Each checkout earns 1 shop reputation. A bulk order earns 3. Your shops share this score.</p>';
+ stores.forEach((d,i)=>{if(!l.branches[i])html+=row(d.name,'Stores '+d.limit+' pouches • 14 × '+(9+3*Floor.included(i+1))+' floor tiles<br>Needs '+d.rep+' shop rep'+(state.district<i-1?' and '+districts[i-1][0]:''),btn('Buy '+fmt(d.price),'branch-'+i,state.district<i-1||state.cash<d.price||l.rep<d.rep))});
+ html+=row('Retail manager','From level 15. Handles checkout and refills shelves at open shops. You still send deliveries.',btn(l.clerk?l.auto?'Pause':'Resume':'Hire $75k','clerk',!l.clerk&&(state.cash<75000||playerLevel()<15)))
  return html
 }
 // Shared storage is independent of the footprint of a specific farm.
@@ -169,19 +197,19 @@ function sellSurplus(auto=false){
  }
  state.supply.cleared=(state.supply.cleared||0)+n;
  state.sold+=n;Records.sale(amount);add(amount);
- if(!auto){sound('money');toast(n+' baggies sold • +'+fmt(amount))}
+ if(!auto){sound('money');toast(n+' pouches sold • +'+fmt(amount))}
 }
 function storageOptions(){
  const next=warehouseOffer(),tier=state.supply.warehouse||0;
- let h=row('Warehouse • '+tier+' / 5',next?'Add '+(next.space-warehouseSpace()).toLocaleString('en-US')+' spaces across both operations • Level '+next.level:'Fully expanded',
- next?btn(fmt(next.price),'warehouse',playerLevel()<next.level||state.cash<next.price):'Max');
+ let h=row('Warehouse • '+tier+' / 5',next?'Add '+(next.space-warehouseSpace()).toLocaleString('en-US')+' shared storage spaces • Level '+next.level:'Fully expanded',
+ next?btn('Expand '+fmt(next.price),'warehouse',playerLevel()<next.level||state.cash<next.price):'Max');
  if(!Empire.street())return h;
  const {n,amount}=surplusQuote(),on=state.supply.pickup;
- h+=row('Underground surplus',n?'Sell '+n+' baggies • Cheapest first':'Available above 60% packed Underground stock',
- btn(n?'Sell '+fmt(amount):'Sell','surplus',!n));
- h+='<p>Sell down to 60% of farm capacity at 60% of normal value. Keep at least 8 of each variety. Loose buds, tins and legal stock stay put.</p>';
+ h+=row('Underground surplus',n?'Sell '+n+' pouches • Cheapest first':'Available when Underground pouches fill over 60% of farm storage.',
+ btn(n?'Sell for '+fmt(amount):'No surplus','surplus',!n));
+ h+='<p>Get 60% of the normal price. Sales stop at 60% storage or 8 pouches per strain. Loose buds, tins and legal stock stay put.</p>';
  h+=row('Clerk pickup'+(on&&!employed('shop')?' • Paused':''),state.items.shop?'Every 30s your active clerk checks for 80% packed Underground stock and sells the surplus, even away.':'Hire a sales clerk for automatic surplus sales at 80%.',
- state.items.shop?btn(on?'Turn off':'Enable','pickup'):btn('Crew','crew'));
+ state.items.shop?btn(on?'Turn off':'Enable','pickup'):btn('View crew','crew'));
  return h
 }
 function legalAction(what,id,n){
@@ -231,13 +259,14 @@ function stashLedger(){
 function stashPage(){
  const v=stashLedger();
  const taken=used(),limit=capacity();
- let h=spread('Farm storage',taken+' / '+limit);
+ let h=spread('Farm storage',taken+' / '+limit+' used');
  h+='<div class="meter"><i style="width:'+Math.min(100,taken/limit*100)+'%;background:'+(taken>=limit*.85?'#ff9140':'#b0f256')+'"></i></div>';
- if(taken>=limit*.85)h+='<p>'+Math.max(0,limit-taken)+' spaces left. Expand storage, sell baggies or send packed legal stock to a store.</p>';
+ if(taken>=limit*.85)h+='<p>'+Math.max(0,limit-taken)+' spaces left. Expand storage, sell pouches or send packed legal stock to a store.</p>';
+ h+='<p>Each loose bud or packed pouch takes 1 space. Sending pouches to a store frees up farm storage.</p>';
  for(const law of [false,true]){
  if(law?!Empire.legal():!Empire.street())continue;
  const n=law?v.trimmed:v.loose-v.trimmed;
- h+=row(law?'Legal':'Underground',n+' loose buds • '+(law?v.farms:v.door)+' baggies',law===Empire.licensed()?btn('Pack','pack',!n):btn('Visit','lot-'+Empire.homeRoom(law)))
+ h+=row(law?'Legal':'Underground',n+' loose buds • '+pouchCount(law?v.farms:v.door),law===Empire.licensed()?btn('Pack','pack',!n):btn('Visit','lot-'+Empire.homeRoom(law)))
  }
  if(state.co.products.length)h+=row('Collector tins',state.co.products.length+' tins • 4 spaces each',4*state.co.products.length);
  h+=storageOptions();
@@ -247,5 +276,5 @@ function stashPage(){
  for(const [label,key] of [['In transit','transit'],['Store back rooms','back'],['On display','shelf'],['Held by shoppers','held']])h+=row(label,'',v[key]);
  h+=btn('Manage dispensaries','go-legal',false,'wide')
  }
- return h+'<p>The leaf counter shows loose buds only. Each baggie holds one bud. Deliveries and store stock use no farm space.</p>'
+ return h+'<p>The leaf counter shows loose buds. Tap Pouches to return to this breakdown.</p>'
 }

@@ -123,11 +123,11 @@ function link(label,dest){return btn(label,'go-'+dest,false,'hubLink')}
 const item=(label,desc,cmd,symbol)=>'<button class="businessItem" data-cmd="'+cmd+'">'+icon(symbol)+'<span>'+label+'<small>'+desc+'</small></span><b>›</b></button>';
 function hq(){
  const s=state,c=s.co,l=playerLevel(),v=stashLedger();
- let h=spread('Level '+l,c.rep+' reputation')+'<div class="meter"><i style="width:'+levelProgress(l)+'%"></i></div><small>'+(xpForLevel(l+1)-c.xp).toLocaleString('en-US')+' XP to level '+(l+1)+'</small>';
+ let h=spread('Level '+l,c.rep+' business rep')+'<div class="meter"><i style="width:'+levelProgress(l)+'%"></i></div><small>'+(xpForLevel(l+1)-c.xp).toLocaleString('en-US')+' XP to level '+(l+1)+'</small>';
  h+='<div class="tabs">'+['Today','Upgrades'].map((label,i)=>'<button class="tab '+(i===tab?'':'off')+'" data-cmd="tab-'+i+'">'+label+'</button>').join('')+'</div>';
  if(tab===0){
  h+=item('Story jobs',s.goal+' of '+goals.length+' complete • '+(goals[s.goal]?.[0]||'County legend'),'go-goals','target');
- h+=item('Print House',s.printHouse.job?.done?'Collect your stamps':'Timed jobs • Earn menu colours','go-print','leaf');
+ h+=item('Print House',s.printHouse.job?.done?'Collect your stamps':'Timed jobs earn stamps for menu colours','go-print','leaf');
  if(eventActive(c.event))h+=row(...businessEvents[c.event],clockLabel(c.eventEnd-s.seconds));
  if(Empire.legal()){
  if(v.farms)h+=item('Send stock',v.farms+' packed at your farms','from-'+s.site,'bag');
@@ -135,19 +135,19 @@ function hq(){
  }else h+=item('Open a dispensary','The Green Door • '+Empire.requirement(),'go-cartel','store');
  if(Empire.street()){
  if(s.dual)h+=item(Empire.licensed()?'Underground grow room':'Legal grow room',Empire.licensed()?'Grow for door customers':'Grow for your dispensaries','lot-'+Empire.homeRoom(!Empire.licensed()),'house');
- h+=item('Customer orders',stock()+' pouches available for contracts','go-orders','bag')
+ h+=item('Customer orders',pouchCount(stock())+' ready for Underground orders','go-orders','bag')
  }
  h+=item('Statistics','Sales, customers and harvests','go-reports','cash');
- h+=item('Make products','Turn packed stock into new products','go-workshop','gear');
- h+=item('Accessories','Buy glass, grinders and papers','go-accessories','store');
+ h+=item('Make products','Use pouches to make hash, gummies and more','go-workshop','gear');
+ h+=item('Accessories','Buy bongs, pipes, grinders and papers to resell','go-accessories','store');
  if(Empire.street())h+=item('Collector tins','Turn four pouches into a premium tin','go-studio','leaf')
  }else if(tab===1){
- h+=item('Employees','Hire, train and manage your crew','go-staff','house');
+ h+=item('Employees','Check staff bonuses or pause a worker','go-staff','house');
  h+=item('Merge equipment','Combine spare gear for stronger bonuses','go-gear','gear');
- h+=item('Research','Spend stars on permanent improvements','go-research','leaf');
+ h+=item('Research','Spend League stars on permanent upgrades','go-research','leaf');
  h+=item('Properties',Empire.propertyCount(s)+' owned • Visit or expand','places','house');
  h+=item('Room decor','Display cards and choose your lighting','go-decor','store');
- h+=item('Prestige','Permanent sales bonus • Level 150','go-prestige','crown')
+ h+=item('Prestige','Reset for a permanent sales bonus at level 150','go-prestige','crown')
  }
  return h
 }
@@ -158,7 +158,7 @@ function collection(){
  h+=item('Strain badges',badgeCount()+' earned • Seed collection','go-book','leaf');
  h+=item('Mixing desk',l<8?'Unlocks at level 8':s.co.discoveries+' / 256 mixes • Improve your traits','go-genes','gear');
  h+=item('Achievements','Collect milestone rewards','go-badges','target');
- h+=item('Rivals','Compare your business with competitors','go-rivals','cash');
+ h+=item('Rivals','Compete with simulated businesses for tickets','go-rivals','cash');
  h+=item('League','Daily jobs and seasonal prizes','go-league','crown')
  return h
 }
@@ -173,32 +173,33 @@ function book(){
  for(const i of ids.slice(page*8,page*8+8)){
  const v=strains[i];
  const rank=mastery(i);
- html+=row(seedTitle(i)+' • Lv '+rank+'/5', (medals[rank-1]||'Awaiting first trim')+' • '+state.league.mastery[i]+' harvests • +'+5*priceRanks(i)+'%'+strainBadges(i),btn('Shop','go-shop'))
+ html+=row(seedTitle(i)+' • Lv '+rank+'/5', (medals[rank-1]||'Awaiting first trim')+' • '+state.league.mastery[i]+' harvests • +'+5*priceRanks(i)+'%'+strainBadges(i),btn('Seed shop','go-shop'))
  }
  if(!ids.length)html+='<p>No discoveries in this tier yet.</p>';
  if(pages>1)html+='<div class="tabs">'+btn('Prev','prevpage',!page)+(page+1)+' / '+pages+btn('Next','nextpage',page+1>=pages)+'</div>';
- return html+link('Combine strains','genes')
+ return html+link('Open mixing desk','genes')
 }
 function tinQuote(id){
  const raw=Math.round(rate(id)*4*(state.co.quality[id]??1));
  return {raw,price:Math.round(raw*(research(3)?2:1.5))}
 }
 function studio(){
- let html=spread('Collector tins',state.co.products.length+' ready')+'<p>Turn four packed buds into a collectible tin. Each visitor can buy a tin. Your sales clerk handles them too.</p>';
+ let html=spread('Collector tins',state.co.products.length+' ready')+'<p>Use 4 Underground pouches of one strain. Sell the finished tin to a door customer.</p>';
  for(let i=0;i<state.stock.length;i++)if(state.stock[i]>=4){
  const {raw,price}=tinQuote(i);
- html+=row(strains[i].name+' × 4',fmt(raw)+' in flower → '+fmt(price)+' tin • +'+fmt(price-raw),btn('Make tin','craft-'+i,playerLevel()<2))
+ html+=row(strains[i].name+' × 4','Pouches worth '+fmt(raw)+'. Sell the tin for '+fmt(price)+' to earn '+fmt(price-raw)+' more.',btn('Make tin','craft-'+i,playerLevel()<2))
  }
- if(playerLevel()<2)html+='<p>Processing opens at level 2.</p>';
+ if(playerLevel()<2)html+='<p>You can make tins at level 2.</p>';
  if(!state.stock.some(q=>q>=4))html+='<p>Pack four of one strain to start.</p>';
  for(const tin of state.co.products.slice(0,6))html+=row(strains[tin.seed].name+' tin','Ready for a visitor',fmt(tin.price));
- return html+link('Make products','workshop')+link('Customers','sell')
+ return html+link('Make products','workshop')+link('Sell at the door','sell')
 }
 function tinSale(index){
  if(!state.co.products.length||!state.queue.length)return;
  const tin=state.co.products.shift(),person=state.queue.splice(index,1)[0];
- Records.sale(tin.price);add(tin.price);state.visits[person]++;state.sold+=4;state.co.rep+=2;state.co.xp+=12;visitor=0;
- return {person,n:4,amount:tin.price,mood:CustomerRep.doorResult(person)}
+ const amount=CustomerRep.doorPrice(person,tin.seed,tin.price);
+ Records.sale(amount);add(amount);state.visits[person]++;state.sold+=4;state.co.rep+=2;state.co.xp+=12;visitor=0;
+ return {person,n:4,amount,mood:CustomerRep.doorResult(person,tin.seed)}
 }
 function request(i){
  const vip=i===2,n=[4,8,16][i],seed=(state.co.orders+i)%3;
@@ -206,10 +207,10 @@ function request(i){
  return {vip,n,seed,price}
 }
 function orders(){
- let html=spread('Special orders','Rep '+state.co.rep)+'<p>Complete an order for a cash bonus and reputation. A fresh set arrives when you deliver.</p>';
+ let html=spread('Special orders',state.co.rep+' business rep')+'<p>Use Underground pouches to fill one order. You earn cash, 4 business reputation and 24 XP. All three offers then change.</p>';
  for(let i=0;i<3;i++){
  const {n,price,seed,vip}=request(i);
- html+=row((vip?'VIP • ':'')+people[(state.co.orders+i)%8][0],n+' × '+strains[seed].name+' • '+state.stock[seed]+' packed',btn(vip&&brand()<2?'30 rep':'Deliver '+fmt(price),'order-'+i,state.stock[seed]<n||vip&&brand()<2))
+ html+=row((vip?'VIP • ':'')+people[(state.co.orders+i)%8][0],strains[seed].name+' • '+state.stock[seed]+' of '+pouchCount(n)+' ready',btn(vip&&brand()<2?'Need 30 rep':'Sell for '+fmt(price),'order-'+i,state.stock[seed]<n||vip&&brand()<2))
  }
  return html
 }
@@ -217,7 +218,7 @@ function researchTree(){
  let html=spread('Research tree','★ '+state.league.stars)+'<p>Stars come from contracts and achievements. Research survives prestige.</p>';
  labNodes.forEach(([name,effect,req,cost],i)=>{
  const missing=req.filter(j=>!research(j));
- html+=row(name,effect+(missing.length?' • Needs '+missing.map(j=>labNodes[j][0]).join(' + '):''),btn(research(i)?'Done':'★ '+cost,'tech-'+i,research(i)||missing.length>0||cost>state.league.stars))
+ html+=row(name,effect+(missing.length?' • Needs '+missing.map(j=>labNodes[j][0]).join(' + '):''),btn(research(i)?'Researched':'Spend '+cost+' ★','tech-'+i,research(i)||missing.length>0||cost>state.league.stars))
  });
  return html
 }
@@ -228,36 +229,36 @@ function spareOffer(i){
  return {level,cost,ready:playerLevel()>=level&&state.cash>=cost}
 }
 function gearPage(){
- let html=spread('Equipment',fmt(state.cash))+'<p>Buy the original gear in Shop. Merge two spare parts to upgrade it. Each type has five tiers.</p>';
+ let html=spread('Equipment',fmt(state.cash))+'<p>Buy equipment in Shop → Gear. Buy 2 spare parts here and merge them to improve that item by one tier.</p>';
  equipment.forEach((id,i)=>{
  const offer=spareOffer(i),held=state.co.spares[i],has=state.items[id];
  const effect=['+15% speed','+5 storage per spot','+1 bud per crop'][i];
  const detail=!has?'Shop → Gear • Level '+upgrades[id][3]:!offer?'Tier 5 • Fully upgraded':'Tier '+(tier(i)+1)+' • '+effect+' per merge • '+held+'/2 parts'+(held<2?' • Level '+offer.level:'');
  html+=row(upgrades[id][0],detail,
- !has?link('Shop','shop'):!offer?btn('Max','none',true):held===2?btn('Merge','merge-'+i):btn(fmt(offer.cost),'spare-'+i,!offer.ready))
+ !has?btn('View gear','shopgear'):!offer?btn('Max','none',true):held===2?btn('Merge','merge-'+i):btn('Buy part '+fmt(offer.cost),'spare-'+i,!offer.ready))
  });return html
 }
 function team(){
- let html=title('Employee training')+'<p>Staff gain experience on the job. Their abilities improve at every rank.</p>';
+ let html=title('Staff bonuses')+'<p>Staff gain experience while working. Their bonuses improve automatically. Hire or promote them in Shop → Crew.</p>';
  employees.forEach((id,i)=>{
  const lvl=ability(i);
- html+=row(upgrades[id][0]+' • Rank '+lvl,['Faster growth','Improved quality','Bonus packed value','Higher tips'][i]+' +'+lvl*5+'%'+(lvl<5?' • '+state.co.staff[i]+' / '+16*(lvl+1)**2+' XP':' • Max'),
- state.items[id]?btn(state[id]?'On':'Off','toggle-'+id):btn('Hire','crew'))
- });return html
+ html+=row(upgrades[id][0]+' • Skill '+lvl,['Faster growth','Improved quality','Bonus packed value','Higher tips'][i]+' +'+lvl*5+'%'+(lvl<5?' • '+state.co.staff[i]+' / '+16*(lvl+1)**2+' XP':' • Max'),
+ state.items[id]?btn(state[id]?'Pause':'Resume','toggle-'+id):btn('View crew','crew'))
+ });return html+btn('Hire or promote crew','crew',false,'wide')
 }
 const mats=[['Original','#7d7385'],['Lagoon','#167976'],['Orchid','#64348d'],['Cherry','#9b314c'],['Midnight','#223452']];
 function decorations(){
  const r=Rig.get();
  let html=spread(Empire.siteName(state.site),fmt(state.cash))+Showcase.link()+title('Floor mat • This room');
  html+='<div class="swatches">'+mats.map(([name,color],i)=>'<button class="'+(i===(r.mat||0)?'chosen':'')+'" data-cmd="mat-'+i+'"><i style="background:'+color+'"></i>'+name+'</button>').join('')+'</div>'+title('Room lighting');
- decor.forEach(([name,cost,color],i)=>html+=row(name,'Applies to every room',btn(state.co.theme===i?'Active':state.co.decor.includes(i)?'Apply':fmt(cost),'theme-'+i,state.co.theme===i||!state.co.decor.includes(i)&&cost>state.cash)));
+ decor.forEach(([name,cost,color],i)=>html+=row(name,'Applies to every room',btn(state.co.theme===i?'Active':state.co.decor.includes(i)?'Apply':'Buy '+fmt(cost),'theme-'+i,state.co.theme===i||!state.co.decor.includes(i)&&cost>state.cash)));
  return html
 }
 function awards(){
  let html=spread('Achievements',state.co.badges.length+' / '+badges.length);
  badges.forEach(([name,test],i)=>{
  const done=state.co.badges.includes(i);
- html+=row(name,['Sell once','Harvest 10 plants','Grow a mutation','Own all properties','Reach 30 rep','Discover 10 hybrids','Hire every employee','Hold $100,000','Collect 250 strains','Prestige once'][i],btn(done?'Claimed':'Claim ★ 2','award-'+i,done||!test()))
+ html+=row(name,['Sell once','Harvest 10 plants','Grow a mutation','Own all properties','Reach 30 rep','Discover 10 hybrids','Hire every employee','Hold $100,000','Collect 250 strains','Prestige once'][i],btn(done?'Claimed':'Claim 2 stars','award-'+i,done||!test()))
  });return html
 }
 function rankings(){
@@ -267,7 +268,7 @@ function rankings(){
  let html=title('Local leaderboard')+'<p>Fictional rivals build their businesses each real day. Take first place in each category to earn a ticket every week.</p><div class="tabs">'+['Wealth','Crops','Collection'].map((s,i)=>btn(s,'rank-'+i,i===rankBy)).join('')+'</div>';
  board.forEach((a,i)=>html+=row((i+1)+'. '+a[0],a===me?'Your business':'Simulated rival',rank===1?fmt(a[rank]):rank===3?Math.min(strains.length,a[rank]):a[rank]));
  const claimed=state.co.races[rankBy]===state.league.week;
- return html+btn(claimed?'Claimed':'Claim first place','race',claimed||board[0]!==me,'wide')
+ return html+btn(claimed?'Claimed':'Claim 1 ticket for first place','race',claimed||board[0]!==me,'wide')
 }
 function prestigePage(){
  return spread('Prestige '+state.co.prestige,'×'+prestigeBonus())+'<p>Reach level 150 and own all eight districts to restart with another permanent 25% sales bonus.</p><p>Starting over resets cash, stock, plants, properties, staff, levels, reputation and equipment. You keep your collection, league, research, achievements and mastery.</p>'+btn('Review reset','go-confirm',state.district<7||playerLevel()<150,'wide danger')
@@ -278,13 +279,14 @@ function doPrestige(){
  state=fresh();state.tour=7;state.cards=old.cards;state.printHouse=old.printHouse;state.mixRanks=old.mixRanks;state.owned=old.owned;state.league=old.league;
  if(!state.printHouse.job?.done)delete state.printHouse.job;
  state.sound=old.sound;state.still=old.still;state.quality=old.quality;prepare();
+ state.roxy.muted=!!old.roxy?.muted;
  for(const k of ['research','badges','discoveries','seasonClaimed','races'])state.co[k]=old.co[k];
  state.co.prestige=old.co.prestige+1;
  for(const job of allJobs())job.start=(state[job.id]??state.league[job.id])-progressOfOld(job);
  function progressOfOld(job){return Math.min(job.n,(old[job.id]??old.league[job.id])-job.start)}
  selected=6;Yard.reset();closePanel();burst(50,true)
 }
-const enterprisePanels={collection:['Collection',collection],hq:['Business',hq],genes:['Mixing desk',genes],book:['Seed collection',book],orders:['Orders',orders],studio:['Processing',studio],research:['Research',researchTree],gear:['Merge gear',gearPage],staff:['Employees',team],decor:['Decor',decorations],badges:['Awards',awards],rivals:['Rivals',rankings],prestige:['Prestige',prestigePage],confirm:['New dynasty',()=>'<p>Reset the business and take the permanent sales bonus? This cannot be undone.</p>'+link('Keep playing','hq')+btn('Confirm prestige','restart',false,'danger')]};
+const enterprisePanels={collection:['Collection',collection],hq:['Business',hq],genes:['Mixing desk',genes],book:['Strain badges',book],orders:['Customer orders',orders],studio:['Collector tins',studio],research:['Research',researchTree],gear:['Merge gear',gearPage],staff:['Employees',team],decor:['Decor',decorations],badges:['Achievements',awards],rivals:['Rivals',rankings],prestige:['Prestige',prestigePage],confirm:['Confirm reset',()=>'<p>Reset the business and take the permanent sales bonus? This cannot be undone.</p>'+link('Keep playing','hq')+btn('Reset for +25% sales','restart',false,'danger')]};
 
 function businessAction(what,id,n){
  if(what==='go'&&id==='floor'){Floor.show();return}

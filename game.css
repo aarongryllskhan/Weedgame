@@ -905,10 +905,28 @@ body{--yellow:var(--accent)}
 #game:has(#runningBoosts:not(:empty)) #collection{top:13.3rem}
 #content .recipe{background:#ffffff08;border:1px solid #ffffff1a;border-radius:.9rem;padding:.72rem .88rem;margin:.5rem auto}
 .recipe .spread h2{font-size:1.47rem}
-.recipe .costs{display:flex;justify-content:space-between;gap:.45rem;margin:.48rem 0;color:#dbd2e9}
-.recipe .costs strong{display:block;color:var(--paper);font-size:1.25rem}
-.recipe .costs span:last-child strong{color:#ffbcaa}
-.recipe small{display:block;margin:.3rem 0}
+#content .row:has(>.supplyChoices){display:block}
+#content .supplyChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin-top:.5rem}
+#content .supplyChoices .price,#content .feedPacks .price{font-size:1.19rem;min-width:0;letter-spacing:.03rem;padding:.45rem .25rem;min-height:3.05rem;margin:0;white-space:normal}
+#content .cross label{min-width:0;color:#ded9f0}
+#content .row>div:first-child{min-width:0}
+#content .row>.price{max-width:48%;white-space:normal;overflow-wrap:anywhere}
+#content .row>.price:only-of-type{flex-shrink:0}
+#panel #content .wide{white-space:normal}
+#content .notice:has(>div:only-of-type+button){display:flex;flex-wrap:nowrap}
+#content .notice>div:has(+button){flex:1}
+#content .notice>div+button.price{max-width:43%;white-space:normal}
+#content .row>div,#content .notice{overflow-wrap:break-word}
+#content label[for=makeSeed]{display:block;margin-top:.85rem;color:#ded9f0}
+#content #makeSeed{background:#f3eaff;color:var(--ink);border-radius:.6rem;margin:.3rem 0 .55rem;min-height:3.3rem;padding:.55rem}
+.recipe .saleLine{display:flex;justify-content:space-between;gap:.6rem;margin:.36rem 0;color:#ded9f0;align-items:baseline}
+.recipe .saleLine b{color:var(--paper);font-variant-numeric:tabular-nums;white-space:nowrap}
+.recipe .batchGain{color:var(--green);border-top:1px solid #ffffff24;padding-top:.38rem;margin-top:.43rem}
+.recipe .toolReady{font-size:1.06rem;margin-top:.25rem;color:#ded9f0}
+#panel #content .recipe .price{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;margin-top:.5rem;min-height:3.25rem;white-space:normal;padding:.45rem .55rem}
+#panel #content .recipe .price.buyTool{justify-content:space-between;text-align:left;background:#211b33;border:.12rem solid #9e83c6;color:#e4cfff;font-size:1.19rem}
+.recipe .buyTool small{font:700 1.03rem var(--body);letter-spacing:0;text-align:right;color:var(--paper)}
+.recipe .buyTool:disabled{opacity:.68}
 @media(max-width:680px) and (orientation:portrait){
  #game #collection,#game:has(#runningBoosts:not(:empty)) #collection{top:16rem;left:40vw;width:21vw;min-height:3.1rem}
  #game #hq,#game #league,#game #collection{padding-inline:.16rem;font-size:clamp(11px,3.4vw,17px)}
@@ -927,7 +945,7 @@ body{--yellow:var(--accent)}
  #game #controls #supplies button{flex:1 1 0;min-width:0;padding:.38rem .08rem}
  #game #controls #supplies button:last-child{flex:1.33}
  #game #howTo{top:8.25rem;min-height:3.15rem;padding:.45rem .58rem;right:9.15rem}
- #game #controls #feedHint{bottom:calc(100% + 3.9rem)}
+ #game #controls #feedHint{bottom:calc(100% + 4.6rem)}
  #game #stats .stat,#game .day{min-height:3.15rem;border-radius:.75rem}
  #game #quest{min-height:5.2rem;padding-inline:.74rem}
  #game #quest .meter{left:.74rem;right:.74rem}
@@ -944,6 +962,44 @@ body{--yellow:var(--accent)}
  #game #howTo{top:8.5rem;right:auto}
  #game #controls #supplies button{padding-inline:.27rem}
  #scanItem{padding-block:.24rem .55rem}
+}
+
+/* Roxy's card sits outside the play surface. Only its own buttons intercept taps. */
+#coach{display:flex;align-items:center;gap:.62rem;padding:.58rem .72rem .58rem .48rem;pointer-events:none;
+ color:var(--paper);background:linear-gradient(125deg,#49355d,#241c36 65%);border:.18rem solid #f7bda9;border-radius:1.15rem;
+ box-shadow:0 .27rem .15rem #120e20af,inset 0 .12rem #ffffff25;line-height:1.23;text-align:left}
+#coach:not(.inMenu){position:fixed;width:min(93vw,31rem);left:50%;transform:translateX(-50%);top:clamp(6.5rem,12vh,9rem);z-index:11}
+#coach:not(.inMenu).inRoom{top:29vh}
+#coach:not(.inMenu).inBuild{width:min(calc(100vw - 6rem),31rem);left:min(50%,calc(50vw - 1.65rem))}
+#game.onFloor:has(#buildShop.roxyAim) #floorHint,#game.onFloor:has(#floorBack.roxyAim) #floorHint{visibility:hidden}
+#game.onFloor:has(#buildShop.roxyAim,#floorBack.roxyAim) #restock.lit{background:var(--pine);color:var(--paper)}
+#coach:not(.inMenu).lower{top:54vh}
+#panel #coach{margin:.6rem .7rem .06rem;flex-shrink:0}
+#coachFace{flex:0 0 4.6rem;align-self:center}
+#coachFace .face{display:block;width:100%;height:auto;filter:drop-shadow(0 .13rem #0b0812)}
+.coachWords{flex:1;min-width:0;font-size:1.12rem}
+#coachTitle{display:block;font:1.35rem/1.12 var(--comic);letter-spacing:.06rem;color:#ffc3ae;margin-bottom:.18rem}
+.coachActions{display:flex;flex-direction:column;gap:.35rem}
+.coachActions button{pointer-events:auto;border-radius:.58rem;border:.12rem solid #a18ab9;background:#382e4e;font:1.2rem var(--comic);color:var(--paper);padding:.38rem .55rem;min-height:2.7rem;letter-spacing:.05rem}
+#coachFree{max-width:6.5rem;background:var(--accent);color:var(--ink)}
+body .roxyAim,#game.guided #continue:enabled,body:has(#game.guided) #content [data-cmd="deal-0"]{outline:.24rem solid #ffb796!important;outline-offset:.12rem;box-shadow:0 0 0 .55rem #2b172b,0 0 1.25rem .49rem #ff9a7666!important;animation:coachPulse 1.3s ease-in-out infinite}
+#coachPoint{position:fixed;z-index:12;pointer-events:none;transform:translate(-50%,-100%);filter:drop-shadow(0 2px 1px #2b142c)}
+#coachPoint.below{transform:translate(-50%,0) rotate(180deg)}
+#coachPoint:before{content:'';display:block;background:#ffc0a6;clip-path:polygon(0 0,50% 100%,100% 0);width:1.58rem;height:1rem}
+@keyframes coachPulse{50%{outline-color:#fff6eb;outline-offset:.26rem}}
+body:has(#game.quiet) :is(.roxyAim,#continue,[data-cmd="deal-0"]){animation:none!important}
+@media(prefers-reduced-motion:reduce){body :is(.roxyAim,#continue,[data-cmd="deal-0"]){animation:none!important}}
+@media(max-width:370px),(max-height:490px){
+ #coachFace{flex-basis:3.4rem}
+ #coach{padding:.38rem;gap:.36rem}
+ #coachTitle{font-size:1.18rem}
+ .coachWords{font-size:1.03rem}
+}
+@media(max-height:490px) and (orientation:landscape){
+ #coach:not(.inMenu){width:43vw;top:5.7rem}
+ #coach:not(.inMenu).inRoom{top:37vh}
+ #coach:not(.inMenu).inBuild{top:4.4rem}
+ #panel #coach{margin:.18rem .48rem}
 }
 
 

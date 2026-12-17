@@ -49,7 +49,7 @@ const Records=(()=>{
  else{ready++;yieldReady+=harvestSize(p)}
  }
  const open=totalPlots()-growing-dry-ready;
- return title('Live • All farms')+row(growing+' growing • '+dry+' dry',open+' empty equipped plots',ready+' ready • '+yieldReady+' buds')
+ return title('All grow rooms now')+row(growing+' growing • '+dry+' dry',open+' pots available to plant',ready+' ready • '+yieldReady+' buds')
  }
  function panel(){
  const {days,totals}=state.records,now=today(),first=now-span+1;
@@ -69,9 +69,9 @@ const Records=(()=>{
  h+='<p>Days change at local midnight. Tap a total to switch graphs and a bar to inspect a date. Cash earned includes sales, rewards and district income.</p>';
  h+=spread(label(chosen.day)+' sales',fmt(chosen.sales||0))+'<div class="splitSales"><span>Legal <b>'+fmt(chosen.legal||0)+'</b></span><span>Underground <b>'+fmt(chosen.street||0)+'</b></span></div>';
  h+=growing();
- h+=title('All recorded activity • This run');
+ h+=title('Totals since your last reset');
  for(const [k,label] of metrics)h+=row(label,'',format(k,totals[k]||0));
- return h+row('Harvests','All farms',totals.harvests||0)+row('Net cash flow','Income less spending',fmt((totals.income||0)-(totals.spent||0)))+'<p>One customer per completed checkout or fulfilled order, including staff sales. Totals include older saves without calendar dates.</p>'+btn(Floor.active?'Store sales':'Back to Business',Floor.active?'go-flbook':'go-hq',false,'wide')
+ return h+row('Harvests','All farms',totals.harvests||0)+row('Net cash flow','Cash earned minus cash spent',fmt((totals.income||0)-(totals.spent||0)))+'<p>One customer per completed checkout or fulfilled order, including staff sales. Totals include older saves without calendar dates.</p>'+btn(Floor.active?'Store sales':'Back to Business',Floor.active?'go-flbook':'go-hq',false,'wide')
  }
  return {setup,track,sale,act,panel,today,label,time:()=>replayTime??Date.now(),replay(ms){replayTime=ms}}
 })();

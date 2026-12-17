@@ -132,6 +132,11 @@ const Empire=(()=>{
  const k=shopSeeds.indexOf(i);
  return k<0?i>=orbit?state.district===7:state.owned[i]:state.owned[i]||playerLevel()>=strains[i].level&&soldBefore(k)>=quota(k)
  };
+ function seedRequirement(id){
+ const k=shopSeeds.indexOf(id);
+ if(k<4)return '';
+ return 'Reach level '+strains[id].level+' and sell '+quota(k)+' pouches of '+strains[shopSeeds[k-1]].name+'. Sold '+soldBefore(k)+' so far.'
+ }
  function milestone(id){
  const k=shopSeeds.indexOf(id)+1,i=shopSeeds[k];
  if(k<4||i===undefined||state.owned[i])return '';
@@ -147,17 +152,20 @@ const Empire=(()=>{
  if(!simulatingAway)toast((canBuy(shopSeeds[k])?'Unlocked • ':'Sales goal met • ')+next.name);if(!document.hidden&&!simulatingAway)burst(12,true)
  }
  }
- const seedLabel=i=>seedTitle(i)+' • '+(strains[i].family||'Special')+(mastery(i)?' • Lv '+mastery(i):'');
+ const seedLabel=i=>seedTitle(i)+' • '+(strains[i].family||'Special')+(mastery(i)?' • Badge '+mastery(i):'');
  function supply(){
+ const packs=(cmd,small,large,a,b)=>'<div class="supplyChoices">'+btn('Buy '+small+' for '+fmt(a),cmd[0],state.cash<a)+btn('Buy '+large+' for '+fmt(b),cmd[1],state.cash<b)+'</div>';
  let h='';
- h+=row('Water • '+state.supply.water+' left','One unit per pot or rack charge.',btn('10 • $10','waterbuy-10',state.cash<10)+btn('100 • $90','waterbuy-100',state.cash<90));
- h+='<div class="feedShop">'+spread('Fertiliser',state.supply.fertiliser+' doses')+'<small>Drag Feed across growing plants. Each dose adds 2 buds and 10 quality.</small><div class="feedPacks">'+[1,10,50].map(n=>btn(n+' • '+fmt(n*dosePrice),'fert-'+n,state.cash<n*dosePrice)).join('')+'</div></div>';
- h+='<div class="filters">'+['All','Hybrid','Sativa','Indica','Special'].map((n,i)=>filterButton(n,'family-'+i,family===i)).join('')+'</div>';
- h+='<p>Start with four varieties. Sell baggies of the previous strain and reach the listed level to unlock each new seed.</p>';
+ h+=row('Water • '+state.supply.water+' left','Each plant needs 1 water. Linked pots share a tank.',packs(['waterbuy-10','waterbuy-100'],10,100,10,90));
+ h+='<div class="feedShop">'+spread('Fertiliser',state.supply.fertiliser+' doses')+'<small>Drag Feed across growing plants. Each dose adds 2 buds and 10 quality.</small><div class="feedPacks">'+[1,10,50].map(n=>btn('Buy '+n+' for '+fmt(n*dosePrice),'fert-'+n,state.cash<n*dosePrice)).join('')+'</div></div>';
+ h+=title('Buy seeds')+'<div class="filters">'+['All','Hybrid','Sativa','Indica','Special'].map((n,i)=>filterButton(n,'family-'+i,family===i)).join('')+'</div>';
+ h+='<p>Each seed grows one plant. Times and harvests are estimates. Sell the listed strain to unlock more seeds.</p>';
  const ids=choices.filter(i=>family===4?!shopSeeds.includes(i)&&canBuy(i):shopSeeds.includes(i)&&(!family||strains[i].family===families[family-1]));
  for(const i of ids){
- const s=strains[i],cost=price(i),ok=canBuy(i),k=shopSeeds.indexOf(i);
- h+=row(seedLabel(i),!ok&&k>=4?'Sell '+strains[shopSeeds[k-1]].name+' • '+soldBefore(k)+' / '+quota(k)+' baggies':available(i)+' owned • '+clockLabel(duration(i))+' • '+qty(i)+' buds • '+fmt(rate(i))+' each',ok?btn(fmt(cost),'packseed-'+i,state.cash<cost)+btn('10 • '+fmt(cost*10),'tenseed-'+i,state.cash<10*cost):btn(playerLevel()<s.level?'Lv '+s.level:'Locked','none',true))
+ const cost=price(i),ok=canBuy(i),k=shopSeeds.indexOf(i);
+ const value=licensed()?Math.round(unitRetail(state.legal.last,i,1)):rate(i);
+ const details=!ok&&k>=4?seedRequirement(i):available(i)+' in stock • Grows in '+durationLabel(duration(i))+'<br>'+qty(i)+' buds at about '+fmt(value)+' each';
+ h+=row(seedLabel(i),details,ok?packs(['packseed-'+i,'tenseed-'+i],1,10,cost,10*cost):btn('Locked','none',true))
  }
  if(family===4&&!ids.length)h+='<p>Unlock special seeds through store sales, league and mixing desk.</p>';
  return h
@@ -181,8 +189,8 @@ const Empire=(()=>{
  for(const i of ids){
  const n=plantingGroup(i).length;
  const sale=licensed?Math.round(unitRetail(shop,i,1)):rate(i);
- const label=n?'Plant '+n+(bulk===true?' • 1 Golden Nug':''):bulk?'Need 2+':'Incompatible';
- h+=row(seedLabel(i)+'<strong class="budQuote">'+fmt(sale)+' / bud</strong>',available(i)+' seeds • '+qty(i)+' buds • '+clockLabel(duration(i)/Rig.profile(Rig.get()).speed),btn(label,'sow-'+i,!n||bulk===true&&!canSpendNug()))
+ const label=n?'Plant '+n+(bulk===true?' • 1 Golden Nug':''):bulk?available(i)<2?'Need 2 seeds':'Need 2 free pots':'Check linked pot';
+ h+=row(seedLabel(i)+'<strong class="budQuote">'+fmt(sale)+' / bud</strong>',available(i)+' in stock • '+qty(i)+' buds per plant • Grows in '+durationLabel(duration(i)/Rig.profile(Rig.get()).speed),btn(label,'sow-'+i,!n||bulk===true&&!canSpendNug()))
  }
  if(!ids.length)h+='<p>No seeds in storage.</p>';
  return h+btn('Buy seeds & water','go-shop',false,'wide')
@@ -203,7 +211,7 @@ const Empire=(()=>{
  }
  function plot(){
  const r=Rig.get(),room=Rig.fitted(r)<Rig.coverage(r);
- return spread('Plot '+(selected+1),fmt(state.cash))+row('Soil pot','One plant • reusable • '+(Rig.coverage(r)-Rig.fitted(r))+' lamp spaces free',btn('Buy $60','buyplot',!room||state.cash<60))+
+ return spread('Floor square '+(selected+1),fmt(state.cash))+row('Soil pot','One plant • reusable • '+(Rig.coverage(r)-Rig.fitted(r))+' lamp spaces free',btn('Buy pot $60','buyplot',!room||state.cash<60))+
  (!room?'<p>This room needs more lighting before another plot will work.</p>'+btn('Review lights and power','equip',false,'wide'):'')
  }
  function plant(){
@@ -223,33 +231,37 @@ const Empire=(()=>{
  function nextStep(){
  const lot=slots(),r=Rig.get(),v=stashLedger(),law=licensed();
  const tip=(text,label,cmd)=>'<div class="notice"><div>Roxy’s tip<small>'+text+'</small></div>'+btn(label,cmd)+'</div>';
- if(lot.some(p=>p.seed!==null&&!p.water)&&!state.supply.water)return tip('You’re out of water. Buy a refill before tending the blue drops.','Refill','go-shop');
- if(v.roomLoose)return tip('Seal loose buds into baggies. Pull the handle once for each load.','Pack','pack');
- if(law&&v.farms)return tip('Choose a store, send your baggies, then use Inventory → Fill when they arrive.','Send stock','from-'+state.site);
+ if(lot.some(p=>p.seed!==null&&!p.water)&&!state.supply.water)return tip('You’re out of water. Buy a refill before tending the blue drops.','Buy water','go-shop');
+ if(v.roomLoose)return tip('Pack each loose bud into a pouch before selling it. Slide the handle right or hold it down.','Pack','pack');
+ if(law&&v.farms)return tip('Choose a store, send your pouches, then use Inventory → Fill when they arrive.','Send stock','from-'+state.site);
  if(!law&&v.door&&state.queue.length)return tip('A buyer is at the door. Tap their portrait to see their order.','Sell','go-sell');
- if(!legal()&&playerLevel()>=licenseLevel)return tip('Your first dispensary comes with a separate legal grow room. You need '+fmt(licenseCost)+'.','Empire','go-cartel');
- if(lot.some(p=>p.seed!==null&&!p.water))return tip('Blue drops mark dry plants. '+(state.items.tapWater?'Tap the plant.':'Hold the plant for one second.')+' Refill linked tanks in Pots & hydro.','Equipment','hydro');
+ const dry=lot.findIndex(p=>p.seed!==null&&!p.water);
+ if(dry>=0)return Rig.rack(dry)?tip('Select the linked pots in Pots & hydro and refill their tank.','Check tank','dryplot-'+dry):tip('Blue drops mean a plant needs water. '+(state.items.tapWater?'Tap it to water.':'Hold the plant for one second to water it.'),'Find plant','dryplot-'+dry);
  if(lot.some(p=>p.progress>=1))return tip('Gold outlines mark ripe plants. Swipe across the buds to cut them.','Trim','nexttrim');
+ if(!legal()&&canExpand())return tip('Open your first dispensary for '+fmt(licenseCost)+'. It includes a separate legal grow room.','View licence','go-cartel');
+ if(lot.some((p,i)=>p.seed===null&&Rig.installed(i))&&Object.values(state.supply.seeds).some(Boolean))return tip('Choose a seed for an empty pot. Planting one at a time is free.','Choose seed','plantone');
  if(!Object.values(state.supply.seeds).some(Boolean))return tip('Buy seeds to keep planting. Selling a variety unlocks later seeds.','Seeds','go-shop');
+ if(r.light<0)return tip('This room is empty. Install a starter lamp for $65, then buy your first pot for $60.','Add lighting','equip');
+ if(state.cash<60&&lot.some(p=>p.seed!==null))return tip('Your plants are growing. When a plant turns gold, tap it to trim the buds.','View room','close');
  if(Rig.fitted(r)>=Rig.coverage(r)&&Rig.fitted(r)<lot.length)return tip('Add a UV rail to light four pots. Each cabinet gives the room three more power.','Lights','equip');
  if(Rig.fitted(r)===lot.length)return tip('All squares have pots. Open Properties to expand your business.','Properties','places');
- if(law&&!state.legal.revenue)return tip('Plant here, trim and pack. Send the baggies to a store, fill its shelf and open the sign.','Stores','go-legal');
- return tip('Tap a bare square to add a pot for $60. Build lets you move it. The wall meter opens your equipment.','Build','build')
+ if(law&&!state.legal.revenue)return tip('Send pouches to a store. Visit it, choose Inventory → Fill and tap Open shop.','View stores','go-legal');
+ return tip('Add a reusable pot for $60. Select a bare square in Pots & hydro to choose its position.','View pots','hydro')
  }
  function grow(){
  const r=Rig.get(),lot=slots(),free=lot.filter((p,i)=>p.seed===null&&Rig.installed(i)).length;
- const loose=stashLedger().roomLoose;
+ const loose=stashLedger().roomLoose,ripe=lot.filter(p=>p.progress>=1).length;
  return spread(siteName(state.site),Rig.fitted(r)+' / '+lot.length+' pots')+wings()+nextStep()+
- '<p>Tap a square • − Buy pot • + Plant • 💧 Water • ✓ Trim</p>'+Rig.grid(true)+
+ '<p>Tap a square to tend it. + Plant • − Add pot<br>💧 Needs water • ✓ Ready to trim • H Linked pot</p>'+Rig.grid(true)+
  '<div class="tabs">'+btn('Power & lights','equip')+btn('Pots & hydro','hydro')+btn('Properties','places')+'</div>'+switchRoom()+expansion()+
  (!state.items.tapWater&&playerLevel()>=upgrades.tapWater[3]?row('Tap watering available','Switch from holding to tapping • '+fmt(upgrades.tapWater[2]),btn('Gear','shopgear')):'')+
- row('Plant one',free+' empty pots • '+state.supply.water+' water in storage',btn('Plant','plantone',!free))+
- row('Plant All • 1 Golden Nug',nugBalance()+' • One use in this room',canSpendNug()?btn('Choose seeds','fill',free<2):btn('Earn Golden Nugs','league'))+
- row('Ready to trim',lot.filter(p=>p.progress>=1).length+' mature plants',btn('Trim','nexttrim',!lot.some(p=>p.progress>=1)))+
- row('Pack harvest',loose+' loose buds • '+pressSize()+' per pull',btn('Pack','pack',!loose))+
+ row('Plant one',free+(free===1?' empty pot • ':' empty pots • ')+state.supply.water+' water in storage',btn('Plant','plantone',!free))+
+ row('Plant All • 1 Golden Nug',nugBalance()+' available. Plant 2 or more pots with the same strain.',canSpendNug()?btn('Choose seeds','fill',free<2):btn('Earn Golden Nugs','league'))+
+ row('Ready to trim',ripe===1?'1 mature plant':ripe+' mature plants',btn('Trim','nexttrim',!ripe))+
+ row('Pack harvest',loose+(loose===1?' loose bud':' loose buds')+' • '+pouchCount(pressSize())+' per pull',btn('Pack','pack',!loose))+
 
  (legal()&&legalCount()?row('Packed for stores',legalCount()+' ready across all farms',btn('Send stock','from-'+state.site)):'')+
- row('UV coverage',Rig.fitted(r)+' / '+Rig.coverage(r)+' pots lit',btn('Equip','equip'))
+ row('Lighting',Rig.fitted(r)+(Rig.fitted(r)===1?' pot lit • Room for ':' pots lit • Room for ')+(Rig.coverage(r)-Rig.fitted(r))+' more',btn('Manage lights','equip'))
  }
  function mixIndex(a,b){const x=parents[0].indexOf(a),y=parents[1].indexOf(b);if(x>=0&&y>=0)return hybridIds[16*x+y]}
  const trait=(id,k)=>state.mixRanks?.[id]?.[k]||0;
@@ -257,29 +269,32 @@ const Empire=(()=>{
  const unseenPairings=exclude=>hybridIds.filter((i,j)=>i!==exclude&&!state.owned[i]&&state.owned[parents[0][j>>4]]&&state.owned[parents[1][j%16]]);
  function genes(){
  const level=playerLevel();
- let h=spread('Mixing desk',state.co.discoveries+' / 256');
+ let h=spread('Discovered mixes',state.co.discoveries+' / 256');
  if(level<8)return h+'<p>Reach level 8 to mix two seed cards. Buy varieties from the shop to build your parent collection.</p>'+link('Buy seeds','shop');
  const opts=parents.map(group=>group.filter(i=>state.owned[i]));
  if(!opts[0].includes(parentA))parentA=opts[0][0];
  if(!opts[1].includes(parentB))parentB=opts[1][0];
- h+='<p>Choose a base and an accent. Keep both cards. Discover a mix to get three seeds and your first trait point.</p>';
- const select=(id,g,current)=>'<select aria-label="'+id+'" id="'+id+'">'+g.map(i=>'<option value="'+i+'" '+(i===current?'selected':'')+'>'+strains[i].name+'</option>').join('')+'</select>';
- if(parentA==null||parentB==null)return h+link('Buy seeds','shop');
+ h+='<p>Pair two strains you’ve collected. Discovering a new mix gives you 3 seeds and 1 point to improve it. You keep both parents.</p>';
+ const select=(id,g,current)=>'<label>'+(id==='parentA'?'Base strain':'Accent strain')+'<select id="'+id+'">'+g.map(i=>'<option value="'+i+'" '+(i===current?'selected':'')+'>'+strains[i].name+'</option>').join('')+'</select></label>';
+ if(parentA==null||parentB==null){
+ const missing=opts.map((group,k)=>group.length?'':'Buy '+strains[parents[k][0]].name+' for your first '+(k?'accent':'base')+' strain.').filter(Boolean);
+ return h+'<div class="notice">'+missing.join(' ')+'</div>'+link('Buy seeds','shop')
+ }
  const i=mixIndex(parentA,parentB),s=strains[i];
  h+='<div class="cross">'+select('parentA',opts[0],parentA)+' + '+select('parentB',opts[1],parentB)+'</div>';
  const known=state.owned[i],points=traitPoints(i),ranks=[0,1,2].map(k=>trait(i,k));
  const value=licensed()?Math.round(unitRetail(state.legal.last,i,1)):rate(i);
  const card=(id,turn)=>'<svg viewBox="0 0 90 102"><g transform="rotate('+turn+' 45 51)"><rect x="10" y="5" width="70" height="92" rx="10" stroke="#112220" stroke-width="5" fill="'+Yard.seedColor(id)+'"/><rect x="15" y="10" width="60" height="82" rx="7" stroke="#fff0ae" stroke-width="2" fill="#151f2680"/><use href="#leaf" x="17" y="22" width="56" height="56"/></g></svg>';
- h+='<div class="mixPreview" style="--a:'+Yard.seedColor(parentA)+'77;--b:'+Yard.seedColor(parentB)+'99"><div class="parents">'+card(parentA,-8)+' + '+card(parentB,8)+'</div><h2>'+seedTitle(i)+'</h2><div class="mixStats"><span><b>'+qty(i)+'</b>buds</span><span><b>'+clockLabel(duration(i))+'</b>grow time</span><span><b>'+fmt(value)+'</b>per bud</span></div></div>';
+ h+='<div class="mixPreview" style="--a:'+Yard.seedColor(parentA)+'77;--b:'+Yard.seedColor(parentB)+'99"><div class="parents">'+card(parentA,-8)+' + '+card(parentB,8)+'</div><h2>'+seedTitle(i)+'</h2><div class="mixStats"><span><b>'+qty(i)+'</b>buds</span><span><b>'+durationLabel(duration(i))+'</b>grow time</span><span><b>'+fmt(value)+'</b>per bud</span></div></div>';
  if(!known){
  const fee=discoveryFee();
- h+='<p>Seed prices '+fmt(price(parentA))+' + '+fmt(price(parentB))+' • '+(research(4)?3:6)+'× to discover once. Keep both parents.</p>'+btn('Discover • '+fmt(fee),'mix',state.cash<fee,'wide')
+ h+='<p>Pay once to unlock this strain. The price is '+(research(4)?3:6)+' times the two seed prices combined ('+fmt(price(parentA))+' + '+fmt(price(parentB))+').</p>'+btn('Unlock mix for '+fmt(fee),'mix',state.cash<fee,'wide')
  }
  else{
- h+=spread('Traits • '+mastery(i)+' / 5 trims',points+' free');
+ h+=spread('Traits • '+mastery(i)+' / 5 trims',points+' to spend');
  h+='<p>Each of the first five trims earns a point. Spend up to three per trait. Reassign for free. Changes apply to this mix across all farms.</p>';
- ['Yield • +1 bud','Speed • +10%','Value • +12%'].forEach((name,k)=>h+=row(name,'●'.repeat(ranks[k])+'○'.repeat(3-ranks[k]),btn('+1','trait-'+k,!points||ranks[k]===3)));
- h+=btn('Reset points','trait-reset',!ranks.some(Boolean))+' '+btn('Grow • '+available(i)+' seeds','work')
+ ['Yield • +1 bud','Speed • +10%','Value • +12%'].forEach((name,k)=>h+=row(name,'●'.repeat(ranks[k])+'○'.repeat(3-ranks[k]),btn('Spend 1 point','trait-'+k,!points||ranks[k]===3)));
+ h+=btn('Refund points','trait-reset',!ranks.some(Boolean))+' '+btn('Open Grow • '+available(i)+' seeds','work')
  }
  if(unseenPairings(i).length)h+=btn('Find an undiscovered pair','shuffle',false,'wide');
  else if(known)h+='<p>'+(state.co.discoveries===256?'Every pairing discovered!':'All your current pairings are known. Collect a new parent to find more mixes.')+'</p>';
@@ -287,7 +302,7 @@ const Empire=(()=>{
  if(mine.length)h+='<details><summary>My mixes • '+mine.length+'</summary>'+mine.map(id=>row(seedTitle(id),traitPoints(id)+' unspent points',btn('View','recipe-'+id))).join('')+'</details>';
  return h+
  '<p>Available parents • '+opts[0].length+' / 16 bases and '+opts[1].length+' / 16 accents. Unlock more through shop purchases and Rae’s second visit.</p>'+
- parents.map((g,k)=>row(k?'Accent cards':'Base cards',g.filter(i=>!state.owned[i]).map(i=>strains[i].name).join(', ')||'Complete','')).join('')+link('Seed shop','shop')
+ parents.map((g,k)=>row(k?'Missing accents':'Missing bases',g.filter(i=>!state.owned[i]).map(i=>strains[i].name).join(', ')||'Complete','')).join('')+link('Seed shop','shop')
  }
 
  function unlockable(){
@@ -296,15 +311,15 @@ const Empire=(()=>{
  function map(){
  const d=state.district,n=d+1,other=street()?'The Green Door':'Underground';
  let h=spread('Empire • '+(d+1)+' / 8',fmt(state.cash))+countyMap(d);
- h+=row(state.dual?'Both routes':street()?'Underground':'Legal retail','Sales bonus +'+d*20+'% • '+fmt(income())+'/s',btn('Properties','places'));
- if(!state.dual)h+=row(other,(street()?'First dispensary':'Door sales')+' • Level '+licenseLevel,btn('Open '+fmt(licenseCost),'dual',!canExpand()));
- else h+=switchRoom()+row('Dispensaries','Send baggies from your legal grow room.',btn('My stores','go-legal'));
+ h+=row(state.dual?'Both businesses':street()?'Underground':'Legal retail','Door sales +'+d*20+'% • '+fmt(income())+'/s',btn('Properties','places'));
+ if(!state.dual)h+=row(other,(street()?'Legal grow room + 4 free pouches':'Unlock door customers')+' • Level '+licenseLevel,btn('Open '+fmt(licenseCost),'dual',!canExpand()));
+ else h+=switchRoom()+row('Dispensaries','Send pouches from your legal grow room.',btn('My stores','go-legal'));
  if(n<8){
- h+=title('Next • '+districts[n][0])+row('District requirements','Level '+playerLevel()+' / '+levels[n]+' • '+state.sold+' / '+targets[n]+' items sold • own a property in '+districts[d][0],btn(fmt(costs[n]),'claim',!unlockable()||state.cash<costs[n]))
- }else h+='<p>Orion Station • stock cosmic seeds under Supplies → Special. Offworld visitors now shop at your counters.</p>';
- districts.forEach(([name],i)=>{if(i<=d)h+=row(name,state.lots.slice(4*i,i*4+4).filter(Boolean).length+' / 4 properties',btn('Visit','city-'+i))});
+ h+=title('Next • '+districts[n][0])+row('District requirements','Level '+playerLevel()+' / '+levels[n]+' • '+state.sold+' / '+targets[n]+' items sold • own a property in '+districts[d][0],btn('Claim '+fmt(costs[n]),'claim',!unlockable()||state.cash<costs[n]))
+ }else h+='<p>Orion Station • stock cosmic seeds under Shop → Seeds → Special. Offworld visitors now shop at your counters.</p>';
+ districts.forEach(([name],i)=>{if(i<=d)h+=row(name,state.lots.slice(4*i,i*4+4).filter(Boolean).length+' / 4 properties',btn('Properties','city-'+i))});
  const dep=state.supply.depots,price=5000*2**dep;
- return h+row('Distribution network • '+dep,'Permanent +5% sales per upgrade',btn(dep>=30?'Max':fmt(price),'network',dep>=30||state.cash<price))
+ return h+row('Distribution network • '+dep,'Each upgrade adds 5% to door pouch prices.',btn(dep>=30?'Max':'Upgrade '+fmt(price),'network',dep>=30||state.cash<price))
  }
  let districtDetails=false;
  function places(){
@@ -316,7 +331,7 @@ const Empire=(()=>{
  const s=sites[i],lot=state.lots[i];
  const here=i===main(state.site),fitted=roomIds(i).reduce((n,j)=>n+(Rig.get(j)?Rig.fitted(Rig.get(j)):0),0);
  const rooms=s.wings?' • '+s.rows*s.cols+' main + '+s.wings.length+' × 80 in wings':'';
- h+=row(siteName(i)+(lot&&i&&state.dual?licensed(i)?' • Legal':' • Underground':''),squares(i)+' growing squares'+rooms+' • '+(lot?fitted+' pots installed':'Bare • lamp + pot $125'),btn(here?'Here':lot?'Visit':playerLevel()<gate(i)?'Lv '+gate(i):fmt(s.price),'lot-'+i,here||!lot&&(playerLevel()<gate(i)||state.cash<s.price)));
+ h+=row(siteName(i)+(lot&&i&&state.dual?licensed(i)?' • Legal':' • Underground':''),squares(i)+' growing squares'+rooms+' • '+(lot?fitted+(fitted===1?' pot installed':' pots installed'):'Empty room. Budget another $125 for a lamp and pot.'),btn(here?'Here':lot?'Visit':playerLevel()<gate(i)?'Level '+gate(i):'Buy '+fmt(s.price),'lot-'+i,here||!lot&&(playerLevel()<gate(i)||state.cash<s.price)));
  if(here)h+=wings(i)
  }
  if(city===homeCity())h+=expansion();
@@ -334,12 +349,12 @@ const Empire=(()=>{
  const shift=id=>Math.floor(state.seconds/interval(id))>Math.floor(previous/interval(id));
  let previous=0,jobs=[];
  function crew(){
- let h=spread('Team',fmt(state.cash));
+ let h=spread('Crew shifts',fmt(state.cash));
  for(const id of [...employees].sort((a,b)=>upgrades[a][3]-upgrades[b][3])){
  if(id==='shop'&&!street())continue;
  const t=tier(id),[name,desc]=upgrades[id],next=promotion(id);
- h+=row(name+' • '+t+' / 4',desc+(t?' Every '+interval(id)+'s.':''),t?btn(state[id]?'On':'Off','toggle-'+id):'');
- if(next)h+=row((t?'Upgrade':'Hire')+' • Level '+next.level,'Every '+shifts[t+1]+'s'+(t===1&&id==='crew'?' • Adds automatic replanting':''),btn(fmt(next.cost),'promote-'+id,!next.ready))
+ h+=row(name+(t?' • Rank '+t+' / 4':''),desc+(t?' Every '+interval(id)+'s.':''),t?btn(state[id]?'Pause':'Resume','toggle-'+id):'');
+ if(next)h+=row((t?'Upgrade':'Hire')+' • Level '+next.level,'Every '+shifts[t+1]+'s'+(t===1&&id==='crew'?' • Adds automatic replanting':''),btn((t?'Promote ':'Hire ')+fmt(next.cost),'promote-'+id,!next.ready))
  }
  return h+'<p>Each worker serves one plot at a time across all properties. Keep seeds and water in stock. At rank 2 the trimmer also replants harvested plots.</p>'
  }
@@ -430,6 +445,7 @@ const Empire=(()=>{
  }
  case 'buyplot':Rig.change('pot');if(Rig.installed(selected)){closePanel();toast('Pot installed • tap to plant')}break;
  case 'sow':sow(n);break;
+ case 'dryplot':if(slots()[n]){selected=n;closePanel();Yard.skipFlight();Yard.focusPot(n);if(Rig.rack(n)){openPanel('rig');command('tab-1')}else update()}break;
  case 'plantone':{
  const index=slots().findIndex((p,i)=>p.seed===null&&Rig.installed(i));
  if(index>=0){selected=index;choose()}
@@ -438,5 +454,5 @@ const Empire=(()=>{
  case 'nexttrim':selected=slots().findIndex(p=>p.progress>=1);if(selected<0)selected=0;else{closePanel();action(true)}break
  }
  }
- return {seedPrice:price,visit,shell,squares,propertyCount,trait,nextStep,expansion,milestone,recordSale,canBuy,init,setup,refresh,requirement,siteName,licensed,homeRoom,second,legal,street,gate,crew,choose,sowMenu,plant,plot,grow,places,genes,map,unlockable,supply,available,tier,promotion,team,shift,animate,command,get orbit(){return orbit},get count(){return choices.length},home(){city=homeCity();districtDetails=false}}
+ return {seedPrice:price,visit,shell,squares,propertyCount,trait,nextStep,expansion,seedRequirement,milestone,recordSale,canBuy,init,setup,refresh,requirement,siteName,licensed,homeRoom,second,legal,street,gate,crew,choose,sowMenu,plant,plot,grow,places,genes,map,unlockable,supply,available,tier,promotion,team,shift,animate,command,get orbit(){return orbit},get count(){return choices.length},home(){city=homeCity();districtDetails=false}}
 })();

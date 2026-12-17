@@ -23,7 +23,7 @@ function tend(dt){
 function reloadPress(){
  load=Math.min(n-packed,pressSize());value=0;finish=0;down=false;
  Yard.beginPress(target,load);
- put('instruction','Slide right or hold for '+pouchCount(load)+'.'+(packed+load<n?' Release and repeat.':''));
+ put('instruction','Slide the green handle right or hold it to seal '+pouchCount(load)+'.'+(packed+load<n?' Release and repeat.':''));
  progress(packed/n,packed+' / '+n+' sealed')
 }
 function bag(dt){
@@ -115,7 +115,7 @@ function open(kind,p,num,cb){
  else points=Yard.beginJob(kind,selected,n);
  const [title,msg]={
  water:['Water the plant','Hold on the plant or the soil at its base to pour.'],
- trim:['Trim the buds','Tap or swipe buds to cut. Right-drag to turn, or hold one finger and swipe with another.'],
+ trim:['Trim the buds','Tap or swipe over the buds to cut them. Use the arrows to turn the plant.'],
  bag:['Packing press']
  }[mode];
  put('jobTitle',title);if(msg)put('instruction',msg);$('station').hidden=false;

@@ -20,24 +20,24 @@ const Story=(()=>{
  const hire=id=>s=>+!!s.items[id],sitesOwned=s=>Empire.propertyCount(s);
  const display=s=>Math.max(0,...floors(s).map(f=>Floor.size(f)));
  const goals=[
- ['First roots','Plant a seed',s=>s.planted,1,25,'work','Tap the + in an equipped pot and pick a seed.'],
- ['Fresh start','Water a plant',s=>s.watered,1,25,'work','Hold a blue drop for one second.'],
- ['Snip snip','Trim a plant',s=>s.picked,1,35,'work','Wait for a gold outline, then swipe through the buds.'],
+ ['First roots','Plant a seed',s=>s.planted,1,25,'work','Choose Plant one in Grow, then pick a seed. The first pot is free.'],
+ ['Fresh start','Water a plant',s=>s.watered,1,25,'work','Hold the plant with a blue drop for one second. You can also hold the water button.'],
+ ['Snip snip','Trim a plant',s=>s.picked,1,35,'work','When a plant turns gold, choose Trim. Swipe over each bud to cut it.'],
  ['Payday','Serve a customer',sold,1,60,'work','Pack the harvest. Sell at the door or send it to a store for checkout.'],
  ['Green thumb','Plant six times',s=>s.planted,6,90,'work','Buy more seeds and water in Shop. Reuse pots after every trim.'],
- ['New flavour','Own Purple Haze',s=>+s.owned[1],1,90,'go-shop','Buy a Purple Haze seed to add it to your collection.'],
- ['Two of a kind','Fit two pots',pots,2,110,'hydro','Tap a bare square. Your starter lamp already covers a second pot.'],
+ ['New flavour','Own Purple Haze',s=>+s.owned[1],1,90,'go-shop',()=>Empire.canBuy(1)?'Buy a Purple Haze seed to add it to your collection.':Empire.seedRequirement(1)+' Then buy a Purple Haze seed.'],
+ ['Two of a kind','Fit two pots',pots,2,110,'hydro','Choose a bare square marked −, then buy a pot for $60. Your starter lamp covers two pots.'],
  ['Light it up','Fit a UV rail',s=>+s.rooms.some(r=>r?.light>0),1,150,'equip','Upgrade a starter lamp to cover four pots.'],
 
 
- ['Double time','Press two at once',press,2,180,'shopgear','At level 3 buy the first packing press upgrade.'],
+ ['Double time','Upgrade to 2 per pull',press,2,180,'shopgear','At level 3 buy the first packing press upgrade.'],
  ['A full row','Install four pots',pots,4,220,'equip','Fit pots one at a time or use Fit all.'],
  ['House blend','Earn five badges',badges,5,250,'go-book','The first five trims of each variety improve its price.'],
  ['Keys, please','Reach level 5',level,5,400,'work','Plant, trim, pack and sell for XP. Save $5,000 for your licence.'],
  ['Open for business','Own a dispensary',shops,1,300,'go-cartel','Open The Green Door in Empire. Its legal grow room comes with a pot.'],
- ['First delivery','Supply a store',s=>+(s.legal.history.length>0||s.legal.revenue>0),1,300,'go-legal','Grow and pack in a legal room. Choose Send stock, then wait ten seconds.'],
- ['Ring it up','Finish a checkout',checkouts,1,300,'go-legal','Inventory → Fill, open the sign, then tap a shopper at the till.'],
- ['Window shopping','Fit four shelf slots',display,4,400,'go-legal','Visit a store. Choose Build shelves → Sales shelf → Save.'],
+ ['Stock the shop','Supply a store',s=>+(s.legal.history.length>0||s.legal.revenue>0||floors(s).some(f=>f.stock.some(p=>p.id<1000))),1,300,'go-legal',()=>state.legal.branches[0]?.openingGift?'Visit The Green Door. Open Inventory and tap Stock 1 to put a free pouch on the shelf.':'Grow and pack in a legal room. Choose Send stock, then wait ten seconds.'],
+ ['Ring it up','Finish a checkout',checkouts,1,300,'go-legal','Visit a shop and choose Inventory → Fill. Tap Open shop, then tap a customer at the till.'],
+ ['Window shopping','Have 4 shelf slots',display,4,400,'go-legal','Visit a store. Choose Build shelves → Sales shelf → Save.'],
 
  ['Room to grow','Own two properties',sitesOwned,2,150,'places','Buy a property or open a second operation.',7],
  ['Turf war','Claim Cactus Bend',region,1,125,'go-cartel','Meet the sales and level targets in Empire, then claim the district.',8],
@@ -46,30 +46,30 @@ const Story=(()=>{
  ['Hands free','Buy tap watering',hire('tapWater'),1,750,'shopgear','Buy Tap watering at level 8. One tap waters a dry soil pot.'],
  ['New label','Discover a mix',mix,1,900,'go-genes','Pair two owned seed cards at the mixing desk.'],
  ['Big business','Sell 100 items',sold,100,300,'go-legal','Keep shelves full and serve your regulars.',9],
- ['On the move','Hire a runner',fitted(1),1,1100,'go-legal','In Manage, buy Runner. In Inventory, tap Auto beside a variety.'],
+ ['On the move','Hire Kit to restock',fitted(1),1,1100,'go-legal','Visit a store and hire Kit in Manage. In Inventory, tap Auto refill beside an item.'],
 
  ['Pack leader','Hire a packer',hire('packer'),1,1500,'crew','A packer seals one load per shift from level 10.'],
- ['Double act','Link two pots',s=>+s.rooms.some(r=>r?.racks.length),1,1800,'hydro','From level 11, select adjacent empty pots. Leave two power free.'],
+ ['Double act','Link two pots',s=>+s.rooms.some(r=>r?.racks.length),1,1800,'hydro','At level 11, select an empty pot next to another empty pot. Leave 2 power free and choose Link.'],
  ['Market day','Sell 200 items',sold,200,2500,'go-legal','Use bulk orders alongside retail sales.'],
  ['Rustwater','Claim Rustwater',region,2,3000,'go-cartel','Own property in Cactus Bend before you claim the next district.'],
  ['The third key','Own three stores',shops,3,3500,'go-legal','Cloud Nine can take 480 flower pouches. Supply it in batches.'],
- ['Sweet tooth','Finish a product',s=>Object.values(s.floorData).reduce((n,f)=>n+(f.work?.completed||0),0),1,4000,'go-workshop','Choose a machine, start a job with packed stock and finish the wrapper.'],
+ ['Sweet tooth','Finish one batch',s=>Object.values(s.floorData).reduce((n,f)=>n+(f.work?.completed||0),0),1,4000,'go-workshop','Choose a strain and make a batch with at least 2 pouches. When the timer ends, shape and wrap your product.'],
  ['Sound check','Fit a second till',fitted(2),1,4500,'go-legal','Buy a second till under Manage. Hire Nia to open the lane.'],
  ['Perfect pair','Sell 3 multi-item baskets',s=>floors(s).reduce((n,f)=>n+f.bundles,0),3,5000,'go-legal','Visit a store. Fill a shelf, then buy extras under Inventory → Accessories. Regulars add their favourites and leave a tip.'],
- ['Bigger batches','Press eight at once',press,8,6500,'shopgear','Upgrade the press in Gear. Crew use the same press.'],
+ ['Bigger batches','Upgrade to 8 per pull',press,8,6500,'shopgear','Upgrade the press in Gear. Crew use the same press.'],
  ['Water works','Hire a waterer',hire('waterer'),1,7000,'crew','Stock up on water. Your watering hand tends all properties.'],
  ['Boss moves','Hire a trimmer',hire('crew'),1,450,'crew','A level 19 trimmer cuts ripe plants when storage is free.',10],
  ['Midnight crew','Hire a sales clerk',hire('shop'),1,600,'crew','Open Underground in Empire if needed. Door clerks and retail managers work separately.',11],
  ['Colour chart','Discover 4 mixes',mix,4,14000,'go-genes','Try new pairings. Each discovery gives three seeds.'],
  ['Neon nights','Claim Sunset Strip',region,3,20000,'go-cartel','Sell 900 items and own property in Rustwater.'],
- ['Showcase','Fit 12 shelf slots',display,12,22000,'go-legal','Use Build shelves for a case rack. Four racks can hold a whole branch delivery.'],
+ ['Showcase','Have 12 shelf slots',display,12,22000,'go-legal','Use Build shelves for a case rack. Four racks can hold a whole branch delivery.'],
  ['Full house','Own four shops',shops,4,25000,'go-legal','Open another branch. Each store keeps its own staff and fittings.'],
 
  ['New roads','Own six properties',sitesOwned,6,40000,'places','Use the district buttons to find a cheaper room.'],
  ['The big floor','Install 40 pots',pots,40,50000,'equip','Combine pots across rooms. Fit all includes lights and cabinets.'],
  ['Quality mark','Earn 25 badges',badges,25,60000,'go-book','Harvest several varieties. Each can earn five badges.'],
  ['Back in stock','Promote the trimmer',()=>Empire.tier('crew'),2,80000,'crew','At rank two your trimmer can replant with spare seeds.'],
- ['Long haul','Press 16 at once',press,16,100000,'shopgear','Buy the 16-pouch press from level 36.'],
+ ['Long haul','Upgrade to 16 per pull',press,16,100000,'shopgear','Buy the 16-pouch press from level 36.'],
  ['Red horizon','Claim Red Rock City',region,4,180000,'go-cartel','Own a property on Sunset Strip and reach 3,600 sales.'],
  ['Across the map','Own five shops',shops,5,240000,'go-legal','Open a fifth shop and plan your deliveries.'],
  ['Local favourite','Earn 150 shop rep',rep,150,300000,'go-legal','Try bulk orders to increase reputation faster.'],
@@ -78,8 +78,8 @@ const Story=(()=>{
  ['Full spectrum','Earn 50 badges',badges,50,500000,'go-book','Switch varieties after five trims to earn more badges.'],
  ['Beyond the pass','Claim The Badlands',region,5,750000,'go-cartel','Claim the sixth district at level 65.'],
  ['Roadside stop','Own six shops',shops,6,1000000,'go-legal','Expand to six locations. Managers handle checkouts while you travel.'],
- ['Factory line','Press 32 at once',press,32,2000000,'shopgear','The final press upgrade unlocks at level 75.'],
- ['Hundred club','Fit 100 pots',pots,100,3000000,'places','Try a mega facility. Its eighty squares share one power meter.'],
+ ['Factory line','Upgrade to 32 per pull',press,32,2000000,'shopgear','The final press upgrade unlocks at level 75.'],
+ ['Hundred club','Fit 100 pots',pots,100,3000000,'places','Buy a large property and use Power & lights → Fit all to equip its empty squares.'],
  ['The invitation','Claim Crown Capital',region,6,5000000,'go-cartel','Reach level 100 and sell 48,000 items.'],
  ['Royal warrant','Own seven shops',shops,7,8000000,'go-legal','Add another branch before the launch.'],
 
@@ -103,7 +103,9 @@ const Story=(()=>{
  h+='<div class="meeting">'+portrait([8,4,6,0,2,1,4,5][chapter])+'<div><h3>'+person+'</h3>“'+line+'”</div></div>';
  if(g){
  const progress=Math.min(g[3],g[2](state));
- h+='<div class="questCard">'+spread(g[0],'Reward '+fmt(g[4]))+'<p>'+g[6]+'</p>'+spread(g[1],progress+' / '+g[3])+'<div class="meter"><i style="width:'+100*progress/g[3]+'%"></i></div>'+btn('Go to job',g[5],false,'wide')+'</div>';
+ const destinations={work:'Open Grow','go-shop':'Open seed shop',hydro:'View pots & hydro',equip:'View power & lights',shopgear:'View gear','go-book':'View strain badges','go-cartel':'View Empire map','go-legal':'View dispensaries',places:'View properties','go-genes':'Open mixing desk',crew:'View crew','go-workshop':'Make products','city-7':'View Orion Station properties'};
+ const hint=typeof g[6]==='function'?g[6]():g[6];
+ h+='<div class="questCard">'+spread(g[0],'Reward '+fmt(g[4]))+'<p>'+hint+'</p>'+spread(g[1],progress+' / '+g[3])+'<div class="meter"><i style="width:'+100*progress/g[3]+'%"></i></div>'+btn(destinations[g[5]]||'Open '+g[0],g[5],false,'wide')+'</div>';
  h+='<p>Story jobs never expire. Rewards arrive automatically. Every eight jobs earns two boost tickets.</p>'
  }else h+=title('County legend • All jobs complete');
  const job=state.printHouse.job;
@@ -125,7 +127,7 @@ const Story=(()=>{
 })();
 // Commissions use elapsed real time. Stamps and styles carry across prestige.
 const PrintHouse=(()=>{
- const jobs=[['Water 3 plants','watered',3,20,1],['Pack 12 baggies','packedTotal',12,45,2],['Sell 30 items','sold',30,120,3]];
+ const jobs=[['Water 3 plants','watered',3,20,1],['Pack 12 pouches','packedTotal',12,45,2],['Sell 30 items','sold',30,120,3]];
  const styles=[['Night bloom','#241f37','#cca8ff'],['Purple haze','#312345','#f7adff'],['Sunset club','#392034','#ffaf99'],['Ice mint','#123344','#72fbea']];
  const data=()=>state.printHouse;
  function setup(){
@@ -167,17 +169,17 @@ const PrintHouse=(()=>{
  }
  function panel(){
  const d=data(),j=d.job;
- let h=spread('Poster commissions',d.stamps+' stamps')+'<p>From level 3, pick one job at a time. The timer runs in real minutes, even away. Finished jobs wait for collection. Retry missed jobs free.</p>';
- if(!j)jobs.forEach(([name,,n,m,reward],i)=>h+=row(name,m+' min • Earn '+reward+' stamp'+(reward===1?'':'s'),btn(playerLevel()<3?'Lv 3':'Start','print-take'+i,playerLevel()<3)));
+ let h=spread('Timed jobs',d.stamps+' stamps')+'<p>At level 3, start a timed job to earn stamps for menu colours. Time runs even while you’re away. Claim completed jobs here or retry for free.</p>';
+ if(!j)jobs.forEach(([name,,n,m,reward],i)=>h+=row(name,m+' min • Earn '+reward+' stamp'+(reward===1?'':'s'),btn(playerLevel()<3?'Level 3':'Start timer','print-take'+i,playerLevel()<3)));
  else{
  const [name,key,n,,reward]=jobs[j.id],left=j.end-Date.now();
- h+=row(name,j.done?'Complete • +'+reward+' stamps':left<=0?'Time up • Try again':Math.min(n,state[key]-j.start)+' / '+n+' • '+clockLabel(left/1000)+' left',btn(j.done?'Collect':left<=0?'New job':'Cancel',j.done?'print-claim':'print-cancel'));
+ h+=row(name,j.done?'Complete • +'+reward+' stamps':left<=0?'Time up • Try again':Math.min(n,state[key]-j.start)+' / '+n+' • '+clockLabel(left/1000)+' left',btn(j.done?'Claim stamps':left<=0?'Pick new job':'Cancel job',j.done?'print-claim':'print-cancel'));
  h+=btn('Grow room','work',false,'wide')
  }
  h+=title('Menu colours • Cosmetic only');
  styles.forEach(([name,bg,accent],i)=>{
  const owned=d.styles.includes(i);
- h+=row('<span class="seedChip" style="background:'+accent+';border-color:'+bg+'"></span>'+name,owned?'Owned • Keeps through prestige':'Unlock forever',btn(i===d.active?'Active':owned?'Apply':'3 stamps','print-style'+i,i===d.active||!owned&&d.stamps<3))
+ h+=row('<span class="seedChip" style="background:'+accent+';border-color:'+bg+'"></span>'+name,owned?'Unlocked permanently':'Spend stamps to unlock this colour',btn(i===d.active?'Active':owned?'Apply':'Buy for 3 stamps','print-style'+i,i===d.active||!owned&&d.stamps<3))
  });
  if(sponsored())h+=btn('Optional video • 1 stamp per day','print-sponsor',adBusy,'wide');
  return h+btn('Story jobs','go-goals',false,'wide')

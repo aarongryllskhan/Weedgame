@@ -45,7 +45,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  assert.deepEqual(await p.evaluate(()=>[stock(),state.stock[0],legalCount(),state.supply.cleared,state.sold]),[198,8,30,91,91]);
  await p.evaluate(()=>{state.stock[1]=258;state.stamp=Date.now()-65000;away()});
  await p.waitForFunction(()=>modal==='recap');
- assert.match(await p.locator('#content').innerText(),/surplus baggies/i);
+ assert.match(await p.locator('#content').innerText(),/surplus pouches/i);
  await cmd('close');await p.tap('[data-supply="stash"]');await cmd('pickup');
  assert.equal(await p.evaluate(()=>state.supply.pickup),false);
  await p.evaluate(()=>{

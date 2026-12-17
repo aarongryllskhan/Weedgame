@@ -30,9 +30,9 @@ const {chromium}=require('playwright');
  await cmd('go-flstock');await cmd('flfill-0');await tap('#door');
  await p.evaluate(()=>{advance(10);state.floorData[1].open=false;save()});
  await p.reload();await ready();await tap('#visitShop');
- assert.deepEqual(await p.evaluate(()=>{const f=state.floorData[1];return [stashLedger().held,space(0),Workshop.count(f,8000),Floor.basket(f.guests[0]).length]}),[2,38,4,2]);
+ assert.deepEqual(await p.evaluate(()=>{const f=state.floorData[1];return [stashLedger().held,space(0),Workshop.count(f,8000),Floor.basket(f.guests[0]).length]}),[2,34,4,2]);
  await tap('#serve0');await p.evaluate(()=>advance(10));await tap('#shopSales');await shot('basket-sale');
- assert.ok(await p.evaluate(()=>{const f=state.floorData[1],r=f.receipts[0],amount=Math.round(unitRetail(0,0,1));return r.total===amount+82+Math.round(amount*.25)&&r.ids.length===2&&f.sales===1&&state.records.totals.customers===1&&space(0)===39}));
+ assert.ok(await p.evaluate(()=>{const f=state.floorData[1],r=f.receipts[0],amount=Math.round(unitRetail(0,0,1));return r.total===amount+82+Math.round(amount*.25)&&r.ids.length===2&&f.sales===1&&state.records.totals.customers===1&&space(0)===35}));
  await tap('#close');
  // Refill both free slots. The remaining customer walks out behind a stalled till.
  assert.deepEqual(await p.evaluate(()=>{
@@ -40,7 +40,7 @@ const {chromium}=require('playwright');
  f.sales=2;const g=f.guests.find(g=>g.pack);g.phase='line';g.since=state.seconds-35;
  f.guests.unshift({phase:'ready',who:2,lane:g.lane,uid:90,position:0});
  advance(.5);f.guests.shift();return [Workshop.count(f,8000),f.stock.length,space(0),stashLedger().held,f.miss]
- }),[5,2,39,0,1]);
+ }),[5,2,35,0,1]);
  assert.deepEqual(errors,[]);console.log('32 property prices and sizes, wing inheritance and persistence, basket reload, tips and walkouts passed')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

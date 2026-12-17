@@ -67,7 +67,8 @@ const Care=(()=>{
  stroke.x=x;stroke.y=y
  }
  function begin(e,fromBar){
- if(stroke||drag||e.button!==0||modal||Build.active||Bench.active||Floor.active||state.tour<7||viewing)return;
+ if(stroke){e.stopImmediatePropagation();return}
+ if(drag||e.button!==0||modal||Build.active||Bench.active||Floor.active||state.tour<7||viewing)return;
  if(fromBar&&(!state.supply.fertiliser||!slots().some(canFeed))){toggle();return}
  if(!fromBar&&!active)return;
  e.preventDefault();e.stopImmediatePropagation();

@@ -23,7 +23,7 @@ const regulars=[
 ];
 const fittings=[
  ['Long display',60,'Adds two display slots on Fresh Picks.'],
- ['Runner • Kit',180,'Restock your selected strain from the back room.'],
+ ['Runner • Kit',180,'Choose Auto refill in Inventory. Kit keeps that item stocked from the back room.'],
  ['Second till',160,'Add a checkout. Hire a cashier to open it.'],
  ['Cashier • Nia',220,'Staff the second lane during every shift.'],
  ['Window spotlight',120,'Feature a strain for Mika’s collector bonus of 25%.'],
@@ -42,7 +42,7 @@ const Floor=(()=>{
  let h=spread(titleOf(f),fmt(state.cash))+'<p>Preview a section, then buy it to add 7 × 3 tiles and 30 flower pouches of storage. Place furniture with Build.</p><div class="floorPlan"><b>Original shop</b>';
  for(let n=15;n<=20;n++){
  const [name,cost]=fittings[n],locked=n>=17&&!f.kit[n-2];
- h+=btn(name+'<small>'+(f.kit[n]?'Owned':locked?'Buy above first':'Preview '+fmt(cost))+'</small>','flbuy-'+n,locked||f.kit[n],f.kit[n]?'built':'')
+ h+=btn(name+'<small>'+(f.kit[n]?'Owned':locked?'Buy the section above first':'Preview '+fmt(cost))+'</small>','flbuy-'+n,locked||f.kit[n],f.kit[n]?'built':'')
  }
  return h+'</div>'+btn('Manage shop','go-fldesign',false,'wide')
  }
@@ -161,7 +161,7 @@ const Floor=(()=>{
  let winner;
  for(const choice of sorted){
  const {p,money}=choice;
- const favourite=fav===-1?p.id<1000:p.id===fav,featured=f.feature===p.id&&f.kit[4],cheap=money===best;
+ const favourite=CustomerRep.match(fav,[p.id],'s'+g.who),featured=f.feature===p.id&&f.kit[4],cheap=money===best;
  const score=(favourite?20:0)+(featured?(g.who===2?6:1):0)+(cheap?(g.who===1?7:1):0);
  if(!winner||score>winner.score)winner={...choice,score,why:g.who===1&&cheap?'Best price':featured&&g.who===2?'Collector pick':favourite?'Favourite':cheap?'Good value':'Window pick',bonus:featured&&g.who===2}
  }
@@ -186,7 +186,7 @@ const Floor=(()=>{
  g.why+=' • '+gift.percent+'% pairing';
  subtotal+=gift.goods+g.tip
  }
- g.matched=CustomerRep.match(g.want,basket(g).map(p=>p.id));
+ g.matched=CustomerRep.match(g.want,basket(g).map(p=>p.id),'s'+g.who);
  g.loyalTip=g.matched?Math.round(subtotal*CustomerRep.bonus('s'+g.who)/100):0;
  g.price=subtotal+g.loyalTip
  }
@@ -352,10 +352,10 @@ const Floor=(()=>{
  $('door').classList.toggle('lit',!f.open&&!!f.stock.length);
  put('restock','Inventory');
  $('restock').classList.toggle('lit',!f.stock.length&&count(f)<size(f));
- let line=!f.kit[0]&&f.sales===2?'Manage • $60 adds two shelf slots':
- !f.open&&f.stock.length?'Flip the sign to welcome shoppers':
+ let line=!f.kit[0]&&f.sales===2?'Manage → Long display adds 2 shelf slots for $60':
+ !f.open&&f.stock.length?'Tap Open shop to let customers in':
  Workshop.nextRequest(f);
- if(!f.stock.length&&!held)line=f.trip?'Kit is bringing a refill':f.samples?'Roxy left two Copper Finch packs. Stock the shelf.':f.id?(f.open?'Open • Empty shelf. Tap Inventory to refill.':'Tap Inventory to fill the shelf from deliveries.'):'Empty shelf • bring packed stock from the grow room';
+ if(!f.stock.length&&!held)line=f.trip?'Kit is bringing a refill':f.samples?'Roxy left two Copper Finch pouches. Stock the shelf.':f.id?(f.open?'Open • Empty shelf. Tap Inventory to refill.':'Tap Inventory to fill the shelf from deliveries.'):'Empty shelf • bring packed stock from the grow room';
  if(f.guests.some(g=>g.phase==='browse')&&!f.stock.length)line='Waiting for stock! Refill the display.';
  if(guest)line=regulars[guest.who][0]+' • '+(guest.reason|| (guest.sold!=null?'Paid '+fmt(guest.price):guest.pack?names(basket(guest).map(p=>p.id))+' • '+guest.why:regulars[guest.who][2]))+'   ×';
  const wait=f.guests.find(g=>g.phase==='ready');
@@ -363,7 +363,7 @@ const Floor=(()=>{
  if(!guest&&!held&&!f.trip){
  if(!f.stock.length){
  help='stock';
- if(!f.sales&&f.id&&sumStock(state.legal.branches[f.id-1].stock))line='1 / 3 • Tap Inventory, then Fill to put your pouches on display';
+ if(!f.sales&&f.id&&sumStock(state.legal.branches[f.id-1].stock))line='1 / 3 • Tap Inventory to stock your shelf';
  else if(f.open)line='Open • Shelf empty. Tap to restock'
  }else if(!f.open){
  help='door';line=f.sales?'Tap to open the shop':'2 / 3 • Tap Open shop to welcome your first customer'
@@ -381,32 +381,41 @@ const Floor=(()=>{
  function inventory(f){
  const i=f.id-1,free=Math.max(0,size(f)-count(f));
  const {who,want}=CustomerRep.preview(f);
+ const opening=f.id===1?openingRequests(f):[];
  let h=Workshop.tabs('flstock')+spread('Sales shelves',f.stock.length+' / '+size(f)+' items');
- h+='<p>'+free+' slots free'+(f.trip?' • 1 refill coming':'')+'. Shoppers take up to '+(size(f)>=8?'3':'2')+' shelf items each. Accessories add a tip and use no shelf space.</p>';
- h+='<div class="notice">'+regulars[who][0]+' wants '+CustomerRep.label(want)+' • '+CustomerRep.score('s'+who)+' rep<small>Match +10 • Miss −5</small></div>';
- h+=row('Farm deliveries',legalCount()+' packed • '+inbound(i)+' incoming',btn('Get stock','supplyto-'+i));
- if(!f.sales&&!count(f)&&sumStock(state.legal.branches[i].stock))h+='<div class="notice">Tap Fill to stock the shelf. The rest stays in the back room.</div>';
+ const starter=opening.length&&opening.every(r=>r.matches)&&opening.some(r=>r.stocked||amount(f,r.id));
+ const deliveryRow=row('Farm deliveries',pouchCount(legalCount())+' at farms • '+inbound(i)+' on the way',btn('Send stock','supplyto-'+i));
+ if(starter){
+ h+='<div class="notice">Your first customers'+opening.map(r=>'<small>'+r.name+' wants '+strains[r.id].name+(r.stocked?' • ✓ On shelf':'')+'</small>').join('')+'<small>Match each request for +10 customer rep.</small></div>'
+ }else{
+ h+='<p>'+free+(free===1?' slot free':' slots free')+(f.trip?' • 1 refill coming':'')+'. Shoppers take up to '+(size(f)>=8?'3':'2')+' shelf items each. Keep accessories at the counter for extra tips.</p>';
+ h+='<div class="notice">'+regulars[who][0]+' wants '+CustomerRep.label(want)+' • '+CustomerRep.score('s'+who)+'/100 customer rep<small>Match the request for +10 customer rep. Miss it and lose 5.</small></div>'+deliveryRow
+ }
+ if(!free)h+='<div class="notice">Shelves full. Return an item to the back room or build another shelf.</div>';
  const byType=new Map();
  for(const p of f.stock){
  const line=byType.get(p.id);
  if(line)line.n++;else byType.set(p.id,{p,n:1})
  }
  if(byType.size)h+=title('On display');
- for(const {p,n} of byType.values())h+=row(Workshop.titleFor(p.id)+' × '+n,'Next item • '+fmt(price(f,p)),btn('Return 1','flreturn-'+p.no)+(n>1?btn('All','flclear-'+p.id):''));
+ for(const {p,n} of byType.values())h+=row(Workshop.titleFor(p.id)+' × '+n,'Next sale price '+fmt(price(f,p)),btn('Return 1','flreturn-'+p.no)+(n>1?btn('Return all','flclear-'+p.id):''));
  const ids=f.id?Object.keys(state.legal.branches[f.id-1].stock).map(Number):state.stock.flatMap((n,i)=>n?[i]:[]);
  ids.unshift(...Workshop.list(f));if(state.cards.packs)ids.unshift(9000);
  if(f.samples&&!ids.includes(finch))ids.unshift(finch);
- h+=title('Back stock');
- if(!ids.length)h+='<p>No packs left here. '+(f.id?'Send a shipment to '+titleOf(f)+'.':'Trim and pack a harvest first.')+'</p>';
+ if(starter&&ids.includes(opening[0].id))ids.unshift(...ids.splice(ids.indexOf(opening[0].id),1));
+ h+=title('Back room');
+ if(ids.length&&free)h+='<p>Choose Stock 1 to display one item or Fill to stock several at once.</p>';
+ if(!ids.length)h+='<p>No stock in the back room. '+(f.id?'Send a shipment to '+titleOf(f)+'.':'Trim and pack a harvest first.')+'</p>';
  for(const i of ids){
- let b=btn('Stock 1','flstock-'+i,count(f)>=size(f))+btn('Fill '+Math.min(free,amount(f,i)),'flfill-'+i,count(f)>=size(f),!f.sales?'firstFill':'');
- if(f.kit[1])b+=btn(f.runner===i?'Stop runner':'Auto','flrun-'+i);
- if(f.kit[4])b+=btn(f.feature===i?'Featured':'Feature','flfeature-'+i,f.feature===i);
- h+='<div class="row saleLine"><div>'+Workshop.titleFor(i)+' × '+amount(f,i)+'<small>'+(i===finch&&f.samples?'Includes '+f.samples+' samples':f.runner===i?'Kit’s refill priority':i>=5000&&i<9000?'Counter • Stock on shelf for solo sales':'Available')+'</small></div><div class="saleChoices">'+b+'</div></div>'
+ let b=btn('Stock 1','flstock-'+i,count(f)>=size(f))+btn(free?'Fill '+Math.min(free,amount(f,i)):'Full','flfill-'+i,count(f)>=size(f),!f.sales?'firstFill':'');
+ if(f.kit[1])b+=btn(f.runner===i?'Stop refill':'Auto refill','flrun-'+i);
+ if(f.kit[4])b+=btn(f.feature===i?'Featured':'Spotlight','flfeature-'+i,f.feature===i);
+ h+='<div class="row saleLine"><div>'+Workshop.titleFor(i)+' × '+amount(f,i)+'<small>'+(i===finch&&f.samples?'Includes '+f.samples+' samples':f.runner===i?'Kit refills this item':i>=5000&&i<9000?'At counter • Put on shelf to sell separately':'Ready to stock')+'</small></div><div class="saleChoices">'+b+'</div></div>'
  }
+ if(starter)h+=deliveryRow;
  if(f.runner!=null)h+=row('Kit • Auto refill',Workshop.titleFor(f.runner),btn('Stop','flrun-'+f.runner));
- if(f.kit[4])for(const id of new Set(f.stock.map(p=>p.id)))if(!ids.includes(id))h+=row(Workshop.titleFor(id),'Spotlight',btn(f.feature===id?'Featured':'Feature','flfeature-'+id,f.feature===id));
- h+=row('Build shelves','Sales shelf +2 • Case rack +'+rackSize(f)+'. Place it, Save, then return here to Fill.',btn('Build','build'));
+ if(f.kit[4])for(const id of new Set(f.stock.map(p=>p.id)))if(!ids.includes(id))h+=row(Workshop.titleFor(id),'Spotlight',btn(f.feature===id?'Featured':'Spotlight','flfeature-'+id,f.feature===id));
+ h+=row('Build shelves','Add 2 slots with a sales shelf or '+rackSize(f)+' with a case rack. Place it, tap Save, then return here to Fill.',btn('Build shelves','build'));
  h+=title('Shop storage')+'<p>'+capacityLine(i)+'. Includes deliveries, back stock, shelves and flower held by shoppers. Four case racks can display a full delivery.</p>';
  return h+btn('Trading cards • Buy packs','go-cards',false,'wide')+btn('Legal grow room','flsupply',false,'wide')
  }
@@ -419,7 +428,7 @@ const Floor=(()=>{
  h+=btn('Expand shop • '+(depth(f,0)+depth(f,1)-2*included(f.id))+' / 6','go-flexpand',false,'wide')+Showcase.link();
  fittings.slice(0,15).forEach(([name,cost,desc],i)=>{
  const style=i>=5&&i<=7||i>=11,needs=i===3&&!f.kit[2]||i===8&&!f.kit[0]||i>=9&&i<=10&&!f.kit[i-1];
- h+=row(name,desc,btn(f.kit[i]?style?(i>=11?!f.hiddenDecor?.[i]:f.theme===i)?'Remove':'Apply':'Installed':needs?i===3?'Till first':i===10?'Wing first':'Rack first':'View '+fmt(cost),'flbuy-'+i,!!(f.kit[i]&&!style||needs)))
+ h+=row(name,desc,btn(f.kit[i]?style?(i>=11?!f.hiddenDecor?.[i]:f.theme===i)?'Remove':'Apply':'Installed':needs?i===3?'Need second till':i===8?'Need long display':i===10?'Need east wing':'Need island rack':'Preview '+fmt(cost),'flbuy-'+i,!!(f.kit[i]&&!style||needs)))
  });
  return h
  }
@@ -431,10 +440,10 @@ const Floor=(()=>{
  h+=title('Signature collection');
  signatures.forEach(([name,,,,,clue],i)=>{
  const id=finch+i,stamp=state.floorStamps[id],signed=stamp?.paid>=5&&(stamp.people&(stamp.people-1));
- h+=row(seedTitle(id),state.owned[id]?(signed?'★ Signature earned':(stamp?.paid||0)+' sales • 5 to two buyers for a stamp'):clue,btn(state.owned[id]?'Buy seeds':'Locked','flseed-'+id,!state.owned[id]))
+ h+=row(seedTitle(id),state.owned[id]?(signed?'★ Signature earned':(stamp?.paid||0)+' sold. Sell 5 to at least 2 different buyers for a stamp.'):clue,btn(state.owned[id]?'Buy seeds':'Locked','flseed-'+id,!state.owned[id]))
  });
  h+=title('Regulars')+'<p>Matching a request earns 10 rep. Miss it and lose 5. Every 10 above 50 adds 2% to matching baskets across all branches.</p>';
- regulars.forEach(([name,job],i)=>h+=row(name+' • '+job,CustomerRep.meter('s'+i)+'Next • '+CustomerRep.label(CustomerRep.shop(i))+'<br>'+(f.journal[i].join('<br>')||'No visits yet'),f.visits[i]+' paid'));
+ regulars.forEach(([name,job],i)=>h+=row(name+' • '+job,CustomerRep.meter('s'+i)+'Next request • '+CustomerRep.label(CustomerRep.shop(i))+'<br>'+(f.journal[i].join('<br>')||'No visits yet'),f.visits[i]+' orders'));
  return h
  }
  function branches(){

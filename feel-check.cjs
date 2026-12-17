@@ -32,9 +32,21 @@ const {chromium}=require('playwright');
  await p.evaluate(()=>{state.stock[0]=10;state.stock[1]=4;state.queue=[0];state.co.quality[0]=1;state.co.quality[1]=1;update()});
  await tap('#hq');await cmd('go-workshop');await shot('batch-quote');
  const info=()=>p.evaluate(()=>Workshop.quote(state.floorData[0],1));
- const low=await info();await p.selectOption('#makeSeed','1');const high=await info();
+ const low=await info(),gummies=p.locator('.recipe').nth(1);
+ assert.deepEqual(await gummies.locator('.saleLine b').allTextContents(),['Worth $24','Sell for $36']);
+ assert.equal(await gummies.locator('.batchGain').textContent(),'Earn $12 more after $6 rent');
+ assert.equal(await gummies.locator('.buyTool span').textContent(),'Buy candy machine for $160');
+ assert.equal(await gummies.locator('.buyTool small').textContent(),'Save $6 per batch');
+ assert.equal(await gummies.locator('.startBatch').textContent(),'Rent & make 3 gummies');
+ await p.setViewportSize({width:320,height:670});
+ assert.ok(await p.locator('#content,.recipe,.recipe button').evaluateAll(els=>els.every(el=>el.scrollWidth<=el.clientWidth+1)));
+ await p.setViewportSize({width:390,height:844});
+ await p.selectOption('#makeSeed','1');const high=await info();
+ assert.equal(await gummies.locator('.buyTool small').textContent(),'Save $'+high.fee+' per batch');
  assert.ok(low.raw<high.raw&&low.total<high.total&&low.gain>0&&high.gain>0);
- await p.selectOption('#makeSeed','0');await cmd('mk-start1');
+ await p.selectOption('#makeSeed','0');
+ const beforeRent=await p.evaluate(()=>state.cash);await cmd('mk-start1');
+ assert.equal(await p.evaluate(()=>state.cash),beforeRent);
  assert.deepEqual(await p.evaluate(()=>[state.floorData[0].work.job.money,state.stock[0]]),[low.each,8]);
  await tap('#close');
  await tap('[data-guest="0"]');await cmd('deal-0');await shot('customer-happy');
@@ -42,6 +54,12 @@ const {chromium}=require('playwright');
  await tap('#close');await p.evaluate(()=>{state.queue=[1];state.stock[1]=0;update()});await tap('[data-guest="0"]');await shot('customer-sad');await cmd('deal-0');
  assert.equal(await p.evaluate(()=>CustomerRep.score('d1')),45);
  await tap('#close');
+ assert.deepEqual(await p.evaluate(()=>{
+ const f=state.floorData[0];state.queue=[0,2];Workshop.put(f,2000,1,50);
+ const goods=Workshop.sale(0,2000);
+ command('craft-0');const tin=tinSale(0);
+ return [goods.mood.value,goods.amount,tin.mood.value,CustomerRep.match(0,[2000],'s0'),CustomerRep.match(0,[8000],'s0')]
+ }),[70,51,60,true,false]);
  await p.evaluate(()=>{command('dual');putRetail(state.legal.branches[0].stock,finch,6,1);Floor.show(1)});
  await tap('#restock');await cmd('go-accessories');await cmd('mk-case3');await cmd('go-flstock');await cmd('flfill-546');
  await tap('[data-open="fldesign"]');await cmd('fltill-1');await shot('fast-tills');await tap('#close');
@@ -51,6 +69,32 @@ const {chromium}=require('playwright');
  await p.evaluate(()=>advance(6.5));
  assert.deepEqual(await p.evaluate(()=>[state.floorData[1].sales,CustomerRep.score('s1'),CustomerRep.score('s0'),Floor.service(state.floorData[1])]),[2,45,60,6]);
  await tap('#shopSales');await shot('buyer-moods');
+ await tap('#close');await tap('[data-open="fldesign"]');
+ for(const rank of [2,3,4])await cmd('fltill-'+rank);
+ assert.equal(await p.evaluate(()=>Floor.service(state.floorData[1])),1);
+ await tap('#close');await tap('#floorBack');
+ // Disposable inventories only. Exercise both routes, all machines and all base seeds.
+ const count=await p.evaluate(()=>{
+ let count=0;
+ for(const store of [0,1]){
+ const f={id:store},w=Workshop.ensure(f);
+ for(const id of shopSeeds){
+ w.seed=id;
+ state.co.quality[id]=.85;putRetail(state.legal.branches[0].stock,id,5,1.15);
+ for(let type=0;type<4;type++){
+ w.tools[type]=false;const hired=Workshop.quote(f,type);
+ w.tools[type]=true;const owned=Workshop.quote(f,type);
+ if(!(hired.total>hired.raw&&owned.total>=hired.total&&owned.total===hired.total+hired.fee&&owned.fee===0))throw Error('Recipe '+type+' seed '+id);
+ count++
+ }
+ const tin=tinQuote(id);if(!(tin.price>tin.raw))throw Error('Tin '+id)
+ }
+ }
+ return count
+ });
+ assert.equal(count,240);
+ await p.setViewportSize({width:320,height:670});await shot('care-small');
+ await p.setViewportSize({width:844,height:390});await shot('care-wide');
  assert.deepEqual(errors,[]);console.log('Fertiliser drag and tap, focus shortcuts, collection, quotes, customer reputation, scanning, upgraded tills and reload passed')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -4,7 +4,7 @@ const Build=(()=>{
  const T=THREE,quarter=Math.PI/2;
  const catalogue={
   pot:['Pot + lamp',60,2.56,2.12,'Farm','One growing plot'],
-  locker:['Stock locker',240,1.68,.92,'Farm','+20 farm storage'],
+  locker:['Stock locker',240,1.68,.92,'Farm','Holds 20 more buds'],
   power:['Power box',260,1.18,.88,'Farm','+3 room power'],
   display:['Sales shelf',180,2.18,1.04,'Shop','+2 display slots'],
   cases:['Case rack',900,2.18,1.04,'Shop','Bulk display'],
@@ -69,7 +69,7 @@ const Build=(()=>{
  ...['fernL','fernR'].map(k=>unit(pose(k,l),'Palm',.94,.94)))
  }else{
  const m=vaultScale();
- list.push(unit(pose('vault',l),'Cash, buds & baggies',6.34*m,1.76*m));
+ list.push(unit(pose('vault',l),'Cash, buds & pouches',6.34*m,1.76*m));
  for(const k of ['suppliesL','suppliesR'])list.push(unit(pose(k,l),'Supply shelf',3.4,.84));
  if(Empire.shell(state.site)===0&&!Empire.licensed())list.push(unit(pose('bed',l),'Bed',2.26,4.52),unit(pose('office',l),'Writing desk',3.24,1.53),unit(pose('stool',l),'Desk stool',1.04,1.04));
  Rig.get().pots.forEach((has,i)=>{
@@ -239,7 +239,7 @@ const Build=(()=>{
  if(type==='pot'){
  const i=owner.pots.findIndex((on,j)=>!on&&!pending(j));
  if(i<0){history.pop();put('buildHint','All plots fitted');return}
- if(Rig.fitted(owner)+draft.pots.length>=Rig.coverage(owner)){history.pop();put('buildHint','Buy UV coverage in Grow → Power first');return}
+ if(Rig.fitted(owner)+draft.pots.length>=Rig.coverage(owner)){history.pop();put('buildHint','Open Grow → Power & lights to add lighting first');return}
  draft.pots.push(i);sel='p'+i;check();return
  }
  const list=units(),item=stored||{type,k:'item'+(++draft.serial),r:0,tint:0,fresh:true};
@@ -358,15 +358,15 @@ const Build=(()=>{
  function paintUI(){
  const u=current(),amount=cost(),next=anchor(u);
  put('buildName',u?u.name:'Room layout');
- put('buildBudget',fmt(state.cash)+'  •  '+fmt(amount)+' pending');
- put('buildHint',invalid|| (u?'Drag or tap the floor to move':shop?'Choose a shelf below → place → Save → Inventory':'Drag an item • drag empty floor to pan'));
+ put('buildBudget',fmt(state.cash)+'  •  '+fmt(amount)+' to pay');
+ put('buildHint',invalid|| (u?'Drag to move. Save to keep changes.':shop?'Place a shelf, tap Save, then stock it in Inventory':'Drag to move furniture or pick something below.'));
  $('buildHint').classList.toggle('bad',!!invalid);
  const button=(id,label,off=false,cls='')=>'<button class="'+cls+'" data-build="'+id+'" '+(off?'disabled':'')+'>'+label+'</button>';
  $('applyBuild').disabled=!!invalid||amount>state.cash;
  put('applyBuild',amount?'Save '+fmt(amount):'Save');
  $('buildTools').innerHTML=button('undo','↶ Undo',!history.length)+button('rotate','↻ Rotate',!u)+
  (next?button('align','Align to '+next.near):'')+
- (u?.extra?button('paint','Recolour')+button('store',u.fresh?'Remove':'Store'):'');
+ (u?.extra?button('paint','Recolour')+button('store',u.fresh?'Remove':'Put away'):'');
  $('buildTabs').innerHTML=[shop?'Shop':'Farm','Furniture','Decor'].map(k=>button('cat:'+k,k,false,k===category?'chosen':'')).join('');
  const list=$('buildList'),scroll=list.scrollLeft;
  list.innerHTML=Object.entries(catalogue).filter(([,v])=>v[4]===category).map(([type,[name,price,,,cat,desc]])=>{
@@ -525,5 +525,5 @@ const Build=(()=>{
  const p=new T.Vector3(x,0,z).project(cam);
  return [(1+p.x)*innerWidth/2,(1-p.y)*innerHeight/2]
  }
- return {extendHome,screen,bind,start,action,pose,place,position,route,linked,pending,extras,preview,get active(){return !!draft},get selected(){return sel},get valid(){return !invalid},vaultScale,get plan(){return layout()}}
+ return {extendHome,screen,bind,start,action,pose,place,position,route,linked,pending,extras,preview,get active(){return !!draft},get selected(){return sel},get valid(){return !invalid},vaultScale,get plan(){return layout()},get shelfCost(){return catalogue.display[1]}}
 })();
