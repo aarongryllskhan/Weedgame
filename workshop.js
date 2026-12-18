@@ -78,7 +78,7 @@ const Workshop=(()=>{
  function finish(f,bonus=false){
  const w=ensure(f),j=w.job;if(!j||j.due>state.seconds)return;
  put(f,(j.type+1)*1000+j.seed,j.outputs,Math.round(j.money*(bonus?1.2:1)));
- w.completed++;state.co.xp+=12;w.job=null;
+ w.completed++;gainXP(12);w.job=null;
  if(!f.id&&!state.queue.length)arrive()
  }
  function tick(){
@@ -151,7 +151,7 @@ const Workshop=(()=>{
  function sale(index,id){
  const shop=state.floorData[0],person=state.queue[index];if(person===undefined||!count(shop,id))return;
  const amount=CustomerRep.doorPrice(person,id,take(shop,id));
- Records.sale(amount);add(amount);state.queue.splice(index,1);visitor=0;state.sold++;state.visits[person]++;state.co.rep++;state.co.xp+=8;
+ Records.sale(amount);add(amount);state.queue.splice(index,1);visitor=0;state.sold++;state.visits[person]++;state.co.rep++;gainXP(8);
  return {amount,n:1,person,item:titleFor(id),mood:CustomerRep.doorResult(person,id)}
  }
  return {quote,tabs,nextRequest,accessories,addOn,ensure,kind,titleFor,count,amount,list,take,put,panel,act,sale,tick}

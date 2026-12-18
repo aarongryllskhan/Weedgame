@@ -56,40 +56,52 @@
 <symbol id="gear" viewBox="0 0 64 64"><g fill="currentColor"><path fill-rule="evenodd" d="M26 3h12l2 8 5 2 8-4 7 10-6 6 1 6 8 4-4 12-9-1-5 4-1 9-12 2-4-8-6-2-8 4-8-9 5-7-1-6-8-4 3-12 9 1 5-5 1-8ZM32 20a12 12 0 1 0 .1 0Z"/></g></symbol>
 <symbol id="arrow" viewBox="0 0 32 32"><path fill="currentColor" d="M7 3h9l12 13-12 13H7l11-13Z"/></symbol>
 <symbol id="target" viewBox="0 0 40 40"><path fill="var(--accent)" d="M20 0l20 20-20 20L0 20Z"/><path fill="#17151c" d="M17 9h7l-2 14h-5ZM17 25h5v5h-5Z"/></symbol>
+<symbol id="rankStar" viewBox="0 0 48 48">
+ <path fill="#ffab25" stroke="#100e1b" stroke-width="3" stroke-linejoin="round" d="m24 2 7 13 15 3-10 11 2 16-14-7-14 7 2-16L2 18l15-3z"/>
+ <path fill="#ffe769" d="m24 6 6 11 12 2-18 6-12 16 2-13-9-9 13-2z"/><path fill="#fff7c8" d="m24 7 2 6-6 5z"/>
+</symbol>
+<symbol id="plantPot" viewBox="0 0 48 48"><g stroke="#15121f" stroke-width="2.4" stroke-linejoin="round">
+ <path fill="#ff9958" d="M9 27h30l-5 18H14z"/><path fill="#ffd08c" d="M6 24h36v7H6z"/>
+ <path fill="#97df47" d="M23 25Q5 25 3 7q16-1 20 12Q23 4 45 2q-2 21-22 23Z"/>
+ <path fill="none" stroke="#337242" d="M13 15l10 9 12-13"/></g></symbol>
+<symbol id="jobsIcon" viewBox="0 0 48 48">
+ <g stroke="#171426" stroke-width="2.6" stroke-linejoin="round"><rect x="7" y="6" width="34" height="39" rx="5" fill="#b989ed"/><path fill="#fff4cd" d="M12 12h24v27H12z"/><rect x="16" y="3" width="16" height="11" rx="3" fill="#ffbb48"/></g>
+ <path d="m17 26 5 5 10-11" fill="none" stroke="#33744d" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+</symbol>
+<symbol id="hammer" viewBox="0 0 32 32"><g stroke="#100e1f" stroke-width="2" stroke-linejoin="round"><path d="M17 11 2 26l5 4 14-16" fill="#ffad52"/><path d="m9 8 6-5 6 1 9 10-6 6-4-4 1-2-7-6z" fill="#e3d7fc"/></g></symbol>
+<symbol id="album" viewBox="0 0 48 48"><g stroke="#141122" stroke-width="2.6" stroke-linejoin="round"><path fill="#69d9c7" d="m2 10 26-7 9 32-26 7z"/><path fill="#c79afc" d="m19 5 27 6-7 34-27-6z"/><path fill="#ffe67b" d="m30 15 2 7 7 3-8 2-5 7-1-8-6-5 8 1z"/></g></symbol>
+<symbol id="chart" viewBox="0 0 48 48"><path fill="#8ee6d6" stroke="#171426" stroke-width="2.5" d="M3 25h11v18H3zM18 16h11v27H18zm15-11h11v38H33z"/></symbol>
+<symbol id="helpIcon" viewBox="0 0 48 48"><path fill="#ffbe9a" stroke="#171426" stroke-width="3" d="M6 4h36v31H23L11 45V35H6z"/><path d="M17 16a7 6 0 1 1 9 6q-2 1-2 3m0 4v1" stroke="#231831" fill="none" stroke-linecap="round" stroke-width="4"/></symbol>
 </defs>
 </svg>
 <main id="game">
 <canvas id="yard" aria-label="3D grow room. Click a plus to plant, drag to rearrange."></canvas>
 <div class="shade"></div>
-<div id="brand"><div class="logo"><svg><use href="#leaf"/></svg><span>Kush <b>County</b></span></div>
-<button id="rank" title="View district goals in Empire" class="brush" data-open="cartel"><strong id="level"></strong><span id="title"></span><div class="meter"><i id="xp"></i></div></button></div>
+<div id="roomHead">
 <div id="stats">
-<button class="stat" data-open="shop" title="Cash • Shop"><svg><use href="#cash"/></svg><span id="money"></span></button>
-<button class="stat" data-open="stash" title="Loose buds • View pouches and storage"><svg><use href="#leaf"/></svg><span id="buds"></span><small id="capacity"></small></button>
+ <button id="rank" title="Level progress • Empire" data-open="cartel"><svg><use href="#rankStar"/></svg><span><strong id="level"></strong><span class="meter"><i id="xp"></i></span></span></button>
+ <button data-open="shop" title="Cash • Shop"><svg><use href="#cash"/></svg><span id="money"></span></button>
+ <button data-open="stash" title="Loose buds • Storage"><svg><use href="#leaf"/></svg><span id="buds"></span><small id="capacity"></small></button>
+ <button id="menuButton" data-open="menu" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></button>
 </div>
-<div id="options"><button id="buildFarm" class="buildOpen" title="Place pots and move furniture">Build</button><button class="stat day" data-open="reports" title="Business statistics"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 12h5v10H2zM10 7h5v15h-5zM18 2h5v20h-5z"/></svg><span id="day"></span></button>
-<button class="circle" id="audio" aria-label="Mute sound"></button><button class="circle" data-open="settings" aria-label="Settings"><svg><use href="#gear"/></svg></button></div>
-<div id="roomBar"><button id="location" title="Visit or buy properties" class="brush" data-open="places"><svg><use href="#house"/></svg><span id="property"></span><strong id="filled"></strong> ▾</button>
+<div id="roomBar"><button id="location" title="Visit or buy properties" data-open="places"><svg><use href="#house"/></svg><span class="roomName"><span id="property"></span><strong id="filled"></strong></span> ▾</button>
 <button class="tend" id="findDry" hidden title="Find next dry plant (W)"><svg><use href="#drop"/></svg><strong></strong></button>
-<button class="tend" id="findRipe" hidden title="Find next harvest (T)"><svg><use href="#cut"/></svg><strong></strong></button></div>
-<button id="league" class="brush" data-open="league">★ League<span id="jobBadge"></span><small id="runningBoosts"></small></button>
-<button id="hq" class="brush" data-open="hq">Business <small id="incident"></small></button>
-<button id="collection" class="brush" data-open="collection">Collection</button>
-<button id="howTo" data-open="help" class="brush">? Guide</button>
-<div id="shopSignals" aria-live="polite" hidden></div>
-<div id="shopHUD"><button class="serveNow" id="serve0" hidden></button><button class="serveNow" id="serve1" hidden></button>
+<button class="tend" id="findRipe" hidden title="Find next harvest (T)"><svg><use href="#cut"/></svg><strong></strong></button>
+<button id="buildFarm" class="buildOpen" title="Place pots and move furniture"><svg><use href="#hammer"/></svg>Build</button></div>
+<div id="notices"><div id="shopSignals" aria-live="polite" hidden></div>
+<div id="visitor" aria-label="Customers at the door" hidden></div></div>
+</div>
+<div id="shopHUD"><div id="shopReaction" hidden></div><button class="serveNow" id="serve0" hidden></button><button class="serveNow" id="serve1" hidden></button>
  <div class="storeHead"><button id="floorBack" class="price" title="Return to legal grow room">‹ Grow room</button><button id="switchStore" data-open="branches" title="Switch dispensaries" aria-label="Switch dispensaries"><strong id="floorName"></strong><span id="floorCount"></span></button><button id="shopSales" data-open="flbook" title="Sales and itemised receipts"><strong id="floorMoney"></strong><span id="floorIncome"></span></button></div>
  <div id="fitPreview" hidden><strong id="fitTitle"></strong><span id="fitDetail"></span><div><button id="fitCancel" class="price">Cancel</button> <button id="fitCommit" class="price"></button></div></div>
- <div class="storeFoot"><button id="scanItem" hidden><span id="scanGuest"></span><strong id="scanName"></strong><small id="scanTotal"></small><i id="scanFill"></i></button><button id="floorHint"></button><div>
+ <div class="storeFoot"><button id="scanItem" hidden><span id="scanGuest"></span><strong id="scanName"></strong><small id="scanTotal"></small><i id="scanFill"></i></button><span id="tillActions"><button id="floorHint"></button><button id="suggest" hidden>Offer another strain</button></span><div>
  <button id="restock">Inventory</button><button id="door">Open shop</button><button id="buildShop">Build shelves</button><button data-open="fldesign">Manage</button>
  </div></div>
 </div>
 <div id="feedCursor" hidden><svg><use href="#feedBag"/></svg><strong id="feedCount"></strong></div>
-<div id="visitor" aria-label="Customers at the door" hidden></div>
 <button id="marker"><span class="brush" id="strain"></span><b id="status"></b><i></i></button>
 <div id="popups" aria-live="polite"></div>
 <div id="bottom">
-<button id="quest" title="View your story job and reward" class="brush" data-open="goals"><span><svg><use href="#target"/></svg><strong id="questName"></strong></span><span id="objective"></span><span class="meter"><i id="goalFill"></i></span></button>
 <div id="controls">
 <div id="feedHint">Swipe across marked plants • 1 dose each</div>
 <div id="supplies">
@@ -97,17 +109,17 @@
  <button data-supply="shop"><svg viewBox="0 0 40 40"><ellipse cx="14" cy="23" rx="9" ry="14" transform="rotate(35 14 23)" fill="#be812a"/><ellipse cx="24" cy="17" rx="9" ry="14" transform="rotate(35 24 17)" fill="#b8eb46"/><path d="M19 22L27 10" stroke="#faffb1" stroke-width="4"/></svg><span>Seeds<b id="seedsLeft"></b></span></button>
  <button id="feedTool" title="Fertiliser • drag across growing plants (F)" aria-pressed="false"><svg><use href="#feedBag"/></svg><span>Feed<b id="feedLeft">0</b></span></button>
  <button data-supply="stash"><svg viewBox="0 0 40 40"><path fill="#92dcd6" d="M5 2h30l-2 35H7z"/><path fill="#215045" d="M9 12h22v21H9z"/><path fill="#a8eb39" d="M12 27l3-7 7-5 6 9-4 6h-9z"/><path stroke="#ffdd32" stroke-width="4" d="M4 7h32"/></svg><span>Pouches<b id="bagsLeft"></b></span></button>
- <button data-supply="league"><svg viewBox="0 0 40 40"><path fill="#ffae16" d="M2 26l5-13 13-9 10 6 7 17-9 9H10z"/><path fill="#ffed64" d="M4 24l7-12 9-6 5 9-5 9-9 5zm20 2 6-10 5 10-7 6z"/><path fill="#fffbc1" d="M8 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg><span>Golden Nugs<b id="nugsLeft"></b></span></button>
 </div>
 <button id="prev" class="circle" aria-label="Previous planter"><svg><use href="#arrow"/></svg></button>
 <button id="action" class="comic"><svg id="actionIcon"><use href="#cut"/></svg><span id="verb"></span><kbd>E</kbd></button>
 <button id="next" class="circle" aria-label="Next planter"><svg><use href="#arrow"/></svg></button>
 </div>
-<nav>
-<button data-open="work"><svg><use href="#leaf"/></svg>Grow<b id="loose"></b></button>
+<nav aria-label="Game">
+<button data-open="work"><svg><use href="#plantPot"/></svg>Grow</button>
 <button data-open="shop"><svg viewBox="0 0 40 40" aria-hidden="true"><g stroke="#211725" stroke-width="2.3" stroke-linejoin="round"><path fill="#ffcb45" d="M3 14h34l-4 22H7z"/><path fill="#e9772e" d="M6 29h28l-1 7H7z"/><path fill="#fff3c9" d="M9 16 16 3l4 2-7 13zm22 0L24 3l-4 2 7 13z"/><rect x="1" y="13" width="38" height="7" rx="3" fill="#ff9643"/><path fill="#a6ed47" d="M20 33Q9 33 10 22q8 0 10 6 3-8 11-6-1 11-11 11Z"/></g></svg>Shop</button>
 <button data-open="sell"><svg id="tradeIcon"><use href="#bag"/></svg><span id="tradeName">Sell</span></button>
 <button data-open="cartel"><svg><use href="#crown"/></svg>Empire</button>
+<button id="quest" data-open="goals"><svg><use href="#jobsIcon"/></svg>Jobs</button>
 </nav>
 </div>
 <div id="deskInfo" hidden><span id="deskMoney"></span><span id="deskStock"></span><button class="price" id="breakdown">Storage</button><button class="price" id="deskSend" hidden>Send stock</button><button class="price" id="deskPack">Pack</button><button id="deskExit" class="price">Back</button></div>
@@ -130,8 +142,24 @@
 <div id="station" hidden>
 <section id="bench"><header><h1 id="jobTitle"></h1><button id="leave" class="circle" aria-label="Close">×</button></header>
 <p id="instruction"></p><div id="spin" hidden><button id="spinLeft" class="circle" aria-label="Turn plant left">↶</button><button id="spinRight" class="circle" aria-label="Turn plant right">↷</button></div>
-<div class="meter"><i id="jobMeter"></i></div><div id="jobCount"></div>
+<div class="meter"><i id="jobMeter"></i></div><div id="jobCount"><span id="jobLine"></span><span id="trimPrize" hidden><svg><use href="#rankStar"/></svg><span id="trimAmount"></span></span></div>
+<div id="cutStars" aria-hidden="true"></div>
 </section></div>
+<div id="cashFX" hidden aria-hidden="true">
+ <div id="cashGain"></div>
+ <div id="cashBalance"><svg><use href="#cash"/></svg><b id="cashCount"></b></div>
+</div>
+<div id="rewards">
+ <div id="xpFlight" hidden aria-hidden="true"><span id="xpPacket"><svg><use href="#rankStar"/></svg><b></b></span></div>
+ <div id="xpLanded" role="status" hidden></div>
+ <div id="levelUp" role="status" hidden>
+  <div class="levelRays"></div>
+  <div class="levelSeal" aria-hidden="true"><svg><use href="#rankStar"/></svg></div>
+  <div class="congrats">Congratulations!</div>
+  <strong id="levelWon"></strong>
+  <div class="levelPrize"><svg viewBox="0 0 48 32" aria-hidden="true"><path d="M2 2h44v9a5 5 0 0 0 0 10v9H2v-9a5 5 0 0 0 0-10z" fill="#ffbc44" stroke="#21192e" stroke-width="3"/><path d="M34 4v25" stroke="#843d21" stroke-dasharray="3 2" stroke-width="2"/><path fill="#5e317f" d="M17 6h9l-6 8h5L13 27l3-9h-5z"/></svg><span id="levelTickets"></span></div>
+ </div>
+</div>
 <aside id="coach" hidden aria-label="Roxy’s walkthrough">
  <div id="coachFace"></div>
  <div class="coachWords" aria-live="polite" aria-atomic="true"><strong id="coachTitle"></strong><div id="coachText"></div></div>

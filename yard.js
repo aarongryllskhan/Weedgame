@@ -1312,9 +1312,9 @@ function makeHarvestPass(){
 function render(state,selected,t,dt,still,site){
  location(Empire.shell(state.site),site);displayPiles();sun.color.set(state.co.theme?decor[state.co.theme][2]:0xffefd2);
  const id=Empire.shell(state.site),slots=state.lots[state.site];
- // Leave room for the wall instrument on narrow phones and the location button on desktop.
+ // Fit the outer starter pots between the phone edges and keep the wall meter tappable.
  const centerCase=id===0&&state.displays?.['farm'+state.site]?.hung&&state.displays['farm'+state.site].spot===1;
- const framing=camera.aspect<.86?Math.max(1.24,(centerCase?.75:[.54,.595,.60,.50][id])/camera.aspect):1.13;
+ const framing=camera.aspect<.86?Math.max(id===0?1.48:1.24,(centerCase?.75:[.66,.595,.60,.50][id])/camera.aspect):1.13;
  const extended=slots.length>site.cols*site.rows;
  if(followPot){
  const alpha=still?1:1-Math.exp(-dt*14);
@@ -1661,7 +1661,7 @@ function snip(x0,y0,x1,y1,time){
  kit.base.attach(p.fruit); // preserve the world transform when the branch lets go
  p.release=p.fruit.position.clone();p.startQ=p.fruit.quaternion.clone();
  p.mesh.material.emissive.set(0x000000);
- sound('cut')
+ Rewards.snip(x0+(x1-x0)*f,y0+(y1-y0)*f,stage.points.filter(b=>b.cut).length)
  }
 }
 function diagnostics(){
@@ -1778,7 +1778,7 @@ function drawShop(...args){
  salesFloor??=buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,texture,shade,ink,rand,loopMesh,leaf,baggie});
  return salesFloor.draw(...args)
 }
-return {onMeter,meterCenter,pour,drawShop,pickShop:(x,y)=>salesFloor?.pick(x,y),beginPress,pressView,pressTargets,pullPress,seedColor:id=>'#'+petals[look(id)][0].toString(16).padStart(6,'0'),skipFlight(){if(!deposit)return false;clearFlight();return true},viewDesk,onDesk,deliver,beginJob,workView,endJob,snip,turn,targets:diagnostics,init(){outside.visible=false;resize();window.addEventListener('resize',resize)},render,hit,center,hover:i=>hover=i,
+return {onMeter,meterCenter,pour,drawShop,tillPoint:lane=>salesFloor?.tillPoint(lane),pickShop:(x,y)=>salesFloor?.pick(x,y),beginPress,pressView,pressTargets,pullPress,seedColor:id=>'#'+petals[look(id)][0].toString(16).padStart(6,'0'),skipFlight(){if(!deposit)return false;clearFlight();return true},viewDesk,onDesk,deliver,beginJob,workView,endJob,snip,turn,targets:diagnostics,init(){outside.visible=false;resize();window.addEventListener('resize',resize)},render,hit,center,hover:i=>hover=i,
 
  focusPot,pan(dx,dy){followPot=null;const k=zoom*[14,20,29,40][area]/viewH;panX+=dx*k;panZ+=dy*k},
  zoom(dz){followPot=null;zoom=T.MathUtils.clamp(zoom+dz,.43,1.38)},reset,quality:q=>{quality=q;resize()}};

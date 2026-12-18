@@ -431,7 +431,7 @@ const Empire=(()=>{
  case 'mix':{
  const i=mixIndex(parentA,parentB);
  if(i==null||playerLevel()<8||!state.owned[parentA]||!state.owned[parentB]||state.owned[i]||!purchase(discoveryFee()))break;
- u.seeds[i]=available(i)+3;state.owned[i]=true;state.co.discoveries++;state.co.xp+=30;burst(18,true);break
+ u.seeds[i]=available(i)+3;state.owned[i]=true;state.co.discoveries++;gainXP(30);burst(18,true);break
  }
  case 'family':family=n;break;
  case 'fert':

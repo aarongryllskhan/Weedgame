@@ -715,12 +715,23 @@ function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,
  const nameTag=regulars[g.who][0];
  a.caption.visible=!follow&&(g.phase==='browse'||g.phase==='pay'||g.phase==='leave'&&age<1.65);
  if(a.caption.visible){
- const status=g.mood?g.mood.matched?'Happy!':'Sad…':g.reason?'Left':g.sold!=null?'Paid':g.phase==='pay'?g.matched===false?'Substitute':'Paying':g.want==null?'Hi!':CustomerRep.label(g.want)+'?';
+ const status=g.mood?g.mood.matched?'Happy!':g.mood.offer?'No thanks':'Sad…':g.reason?'Left':g.sold!=null?'Paid':g.phase==='pay'?g.offerRep!=null?'Accepted!':g.matched===false?'Substitute':'Paying':g.want==null?'Hi!':CustomerRep.label(g.want)+'?';
  a.caption.scale.set(g.phase==='browse'?3.8:2.68,g.phase==='browse'?.85:.69,1);
  a.caption.material=chip(nameTag+' • '+status);
  }
  const reach=g.phase==='browse'?smooth(age):g.phase==='pay'?smooth(age*8/Floor.service(f)-6):0;
  pose(a,x,z,angle,walk,t+g.uid,reach,g.phase==='pay'&&age>.75*Floor.service(f)?null:(g.extras?.[g.scanned-1]||g.pack)?.id,g.sold!=null)
+ // Animate the head and free arm after the ordinary walking pose has been applied.
+ if(age<.88&&!Rewards.still()&&(g.phase==='pay'&&g.offerRep!=null||g.phase==='leave'&&g.mood?.offer)){
+ const u=age/.88,beat=Math.sin(PI*u);
+ if(g.mood?.matched===false){
+ a.head.rotation.y+=.76*beat*Math.sin(PI*5*u);
+ a.arms[0].rotation.x-=1.44*beat
+ }else{
+ a.head.rotation.x+=.51*beat*Math.sin(PI*4*u);
+ a.arms[0].rotation.x-=2.35*beat
+ }
+ }
  }
  const target=live.get(follow)?.root.position,zoom=target?(cam.aspect<.8?.36:.53):1;
  const mix=state.still?1:1-Math.exp(-6*dt);
@@ -755,5 +766,11 @@ function buildShopArt({T,renderer,group,box,cyl,bar,rock,batch,path,decal,label,
  }
  return 0
  }
- return {draw,pick}
+ function tillPoint(lane){
+ const drawer=tills[lane]?.drawer;
+ if(!drawer)return;
+ const v=drawer.getWorldPosition(new V()).project(cam);
+ return {x:(v.x+1)*innerWidth/2,y:(1-v.y)*innerHeight/2}
+ }
+ return {draw,pick,tillPoint}
 }

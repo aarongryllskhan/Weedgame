@@ -6,7 +6,7 @@ let gesture='',packed,load;
 const fingers=new Map();
 canvas.addEventListener('contextmenu',e=>{if(mode==='trim')e.preventDefault()});
 function progress(f,line){
- $('jobMeter').style.width=Math.min(100,100*f)+'%';put('jobCount',line)
+ $('jobMeter').style.width=Math.min(100,100*f)+'%';put('jobLine',line)
 }
 function tend(dt){
  Yard.workView(time,dt,x,y,down,down&&gesture==='turn');
@@ -37,7 +37,8 @@ function bag(dt){
  }
 }
 function complete(){
- if(finish)return;finish=time+.49;sound(mode==='bag'?'seal':'grow');down=false
+ if(finish)return;finish=time+.49;down=false;
+ if(mode!=='trim')sound(mode==='bag'?'seal':'grow')
 }
 function pointer(e){
  if(down&&pointerId!==e.pointerId)return;
@@ -101,7 +102,10 @@ function frame(t){
  if(mode==='bag')bag(dt);else tend(dt);
  if(finish&&time>=finish){
  if(mode==='bag'&&packed<n)reloadPress();
- else{const cb=done;close();cb();return}
+ else{
+ const cb=done,origin=mode==='trim'?$('trimPrize').getBoundingClientRect():null;
+ close();cb(origin);return
+ }
  }
  frameId=requestAnimationFrame(frame)
 }
@@ -110,6 +114,11 @@ function open(kind,p,num,cb){
  $('station').classList.add('three');
  $('station').classList.toggle('packing',kind==='bag');
  $('spin').hidden=kind!=='trim';
+ $('trimPrize').hidden=kind!=='trim';
+ if(kind==='trim'){
+ put('trimAmount','+'+TRIM_XP+' XP');
+ progress(0,'0 / '+n+' snipped')
+ }
  x=innerWidth*.5;y=innerHeight*.53;
  if(kind==='bag'){packed=0;reloadPress()}
  else points=Yard.beginJob(kind,selected,n);
@@ -121,7 +130,7 @@ function open(kind,p,num,cb){
  put('jobTitle',title);if(msg)put('instruction',msg);$('station').hidden=false;
  last=performance.now();frameId=requestAnimationFrame(frame)
 }
-function close(){fingers.clear();Yard.endJob();mode='';target=null;down=false;$('station').hidden=true;cancelAnimationFrame(frameId)}
+function close(){$('cutStars').replaceChildren();fingers.clear();Yard.endJob();mode='';target=null;down=false;$('station').hidden=true;cancelAnimationFrame(frameId)}
 document.getElementById('spinLeft').onclick=()=>Yard.turn(-1);
 document.getElementById('spinRight').onclick=()=>Yard.turn(1);
 return {open,close,get target(){return target},get active(){return !!mode},get packing(){return mode==='bag'}};

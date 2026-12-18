@@ -128,7 +128,7 @@ const Story=(()=>{
 // Commissions use elapsed real time. Stamps and styles carry across prestige.
 const PrintHouse=(()=>{
  const jobs=[['Water 3 plants','watered',3,20,1],['Pack 12 pouches','packedTotal',12,45,2],['Sell 30 items','sold',30,120,3]];
- const styles=[['Night bloom','#241f37','#cca8ff'],['Purple haze','#312345','#f7adff'],['Sunset club','#392034','#ffaf99'],['Ice mint','#123344','#72fbea']];
+ const styles=[['Forest gold','#16432e','#c4e88a'],['Purple haze','#312345','#f7adff'],['Sunset club','#392034','#ffaf99'],['Ice mint','#123344','#72fbea']];
  const data=()=>state.printHouse;
  function setup(){
  state.printHouse??={stamps:0,styles:[0],active:0};

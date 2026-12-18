@@ -85,9 +85,12 @@ const Roxy=(()=>{
  const shopping=route==='crew'||route==='gear';
  const root=shopping?'shop':route;
  if(Build.active||Floor.active)return;
- if(!modal){
+ if(!modal||modal==='menu'){
  const link=root==='hq'?'#hq':root==='collection'?'#collection':root==='legal'?'#hq':'nav [data-open="'+root+'"]';
  const where=shopping?'Shop':root==='hq'||root==='legal'?'Business':root==='collection'?'Collection':null;
+ if(link==='#hq'||link==='#collection'){
+ if(!modal)return step('#menuButton',desc+' Open Menu for '+where+'.')
+ }else if(modal)return;
  return step(link,desc+(where?' Tap '+where+'.':''))
  }
  if(root==='legal'&&modal==='hq')return step(cmd(tab?'tab-0':'go-legal'),'Choose My dispensaries under Today to see your retail manager.')
@@ -187,7 +190,8 @@ const Roxy=(()=>{
  if(!here){
  if(Floor.active)return !modal?step('#switchStore','Tap the store name to switch back to The Green Door.'):null;
  if(!d.visited||stored||onShelf||busy||incoming||f?.trip){
- if(!modal)return step(document.querySelector('[data-shop="1"]')?'[data-shop="1"]':'#hq',incoming?'Your delivery is travelling. Visit The Green Door to stock it when it arrives.':'Visit The Green Door to set up your shop.');
+ if(modal==='menu')return step('#hq','Open Business to find The Green Door.');
+ if(!modal)return step(document.querySelector('[data-shop="1"]')?'[data-shop="1"]':'#menuButton',incoming?'Your delivery is travelling. Visit The Green Door to stock it when it arrives.':'Visit The Green Door to set up your shop.');
  if(modal==='hq')return step(cmd(tab?'tab-0':'go-legal'),'Open My dispensaries under Today to find The Green Door.');
  return
  }
@@ -285,7 +289,7 @@ const Roxy=(()=>{
  }
  function sync(){
  const d=data();
- if(!card||state.tour!==7||Bench.active||viewing||Care.active||moving>=0||d.muted&&!d.replay)return hide();
+ if(!card||(!modal&&Rewards.busy)||state.tour!==7||Bench.active||viewing||Care.active||moving>=0||d.muted&&!d.replay)return hide();
  if(firstShop()){
  if(d.replay==='licence')d.replay='shop';
  if(!d.done.licence){d.done.licence=true;d.pending=d.pending.filter(id=>id!=='licence')}

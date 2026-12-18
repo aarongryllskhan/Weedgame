@@ -82,8 +82,8 @@ function retailSale(i,id,bulk=false,auto=false){
  const l=state.legal,s=l.branches[i],sale=shopOffer(i,id,bulk);if(!sale)return;
  const {n,amount}=sale;
  if(!takeRetail(s.stock,id,n))return;
- recordStrain(id,n);s.orders++;s.sales+=amount;l.revenue+=amount;l.rep+=bulk?3:1;state.sold+=n;state.co.xp+=bulk?18:8;Records.sale(amount,true);add(amount);
- if(!auto){cashPending+=amount;sound('money');shippingNote=stores[i].name+' sold '+n+' • +'+fmt(amount)}
+ recordStrain(id,n);s.orders++;s.sales+=amount;l.revenue+=amount;l.rep+=bulk?3:1;state.sold+=n;gainXP(bulk?18:8);Records.sale(amount,true);add(amount);
+ if(!auto){menuSale(amount,(bulk?'bulk-':'retail-')+id);shippingNote=stores[i].name+' sold '+n+' • +'+fmt(amount)}
 }
 function tickRetail(prev){
  const l=state.legal;if(!l.license)return;
@@ -197,7 +197,7 @@ function sellSurplus(auto=false){
  }
  state.supply.cleared=(state.supply.cleared||0)+n;
  state.sold+=n;Records.sale(amount);add(amount);
- if(!auto){sound('money');toast(n+' pouches sold • +'+fmt(amount))}
+ if(!auto)menuSale(amount,'surplus')
 }
 function storageOptions(){
  const next=warehouseOffer(),tier=state.supply.warehouse||0;

@@ -68,6 +68,7 @@ const Records=(()=>{
  h+='</div><div class="axis"><span>'+label(first)+'</span><span>Peak '+format(key,Math.max(...values))+'</span><span>Today • '+label(now)+'</span></div></div>';
  h+='<p>Days change at local midnight. Tap a total to switch graphs and a bar to inspect a date. Cash earned includes sales, rewards and district income.</p>';
  h+=spread(label(chosen.day)+' sales',fmt(chosen.sales||0))+'<div class="splitSales"><span>Legal <b>'+fmt(chosen.legal||0)+'</b></span><span>Underground <b>'+fmt(chosen.street||0)+'</b></span></div>';
+ h+=btn('Customer loyalty • '+CustomerRep.count()+' loyal','go-loyalty',false,'wide');
  h+=growing();
  h+=title('Totals since your last reset');
  for(const [k,label] of metrics)h+=row(label,'',format(k,totals[k]||0));

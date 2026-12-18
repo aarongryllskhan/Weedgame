@@ -53,7 +53,7 @@ const assert=require('node:assert/strict');
  await p.evaluate(()=>{state.co.xp=287;state.cash=5000;command('dual');Floor.show(0);Floor.show(1);if(modal)closePanel()});
  assert.equal(await p.evaluate(()=>!!(Empire.legal()||state.legal.license||Floor.active)),false);
  await p.evaluate(()=>{state.co.xp=288;state.cash=4999;command('dual')});
- await tap('#hq');await cmd('go-cartel');
+ await tap('#menuButton');await tap('#hq');await cmd('go-cartel');
  assert.equal(await p.locator('[data-cmd=dual]').isDisabled(),true);
  await p.evaluate(()=>{state.cash++;drawPanel()});await cmd('dual');
  await p.evaluate(()=>{state.cash=5000;command('dual')});

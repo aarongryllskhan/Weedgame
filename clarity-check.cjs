@@ -27,7 +27,7 @@ const {chromium}=require('playwright');
  },{pages});
  console.log(tag,JSON.stringify(issues));return issues
  };
- const common='help settings work rig rig.1 rig.2 shop shop.1 shop.2 hq hq.1 collection cartel places goals print stash reports sell genes book cards cards.1 badges rivals league league.1 league.2 orders studio workshop accessories research gear staff decor prestige';
+ const common='help settings work rig rig.1 rig.2 shop shop.1 shop.2 hq hq.1 collection cartel places goals print stash reports loyalty loyalty.1 sell genes book cards cards.1 badges rivals league league.1 league.2 orders studio workshop accessories research gear staff decor prestige';
  const problems=await sweep(common,'starter');
  await tap('[data-open="shop"]');await shot('supplies');await cmd('tab-1');await shot('gear');await tap('#close');
  assert.deepEqual(await p.evaluate(()=>{
@@ -44,14 +44,15 @@ const {chromium}=require('playwright');
  await cmd('plantone');await shot('seed');await cmd('sow-0');
  await tap('[data-open="work"]');await cmd('dryplot-6');
  assert.deepEqual(await p.evaluate(()=>[modal,selected,state.supply.water]),['',6,6]);
- await tap('#league');await shot('league');await cmd('tab-2');await shot('boosts');await tap('#close');
+ await tap('#menuButton');await tap('#league');await shot('league');await cmd('tab-2');await shot('boosts');await tap('#close');
  await p.evaluate(()=>{state.cash=1e9;state.co.xp=xpForLevel(45);state.queue=[0,1];state.stock[0]=20;state.stock[1]=10;state.supply.seeds[1]=5;state.owned[1]=true;state.co.quality[0]=1;state.co.quality[1]=1;command('dual');putRetail(state.legal.branches[0].stock,0,20,1);update()});
  await tap('[data-open="sell"]');await shot('sale');
- assert.match(await p.locator('#content').innerText(),/Matches request/);
- assert.match(await p.locator('#content').innerText(),/Substitute, −5 rep/);
+ assert.match(await p.locator('.offerMatch').innerText(),/100% approval/);
+ await cmd('alternatives');
+ assert.match(await p.locator('.offerRow').innerText(),/\d+% approval[\s\S]*Accept \+\d+ rep[\s\S]*Decline −\d+ rep/);
  await tap('#close');
- await tap('#hq');await cmd('go-legal');await shot('branches');await tap('#close');
- await tap('#collection');await cmd('go-genes');await shot('mix');await tap('#close');
+ await tap('#menuButton');await tap('#hq');await cmd('go-legal');await shot('branches');await tap('#close');
+ await tap('#menuButton');await tap('#collection');await cmd('go-genes');await shot('mix');await tap('#close');
  for(const width of [320,390,1280]){
  await p.setViewportSize({width,height:width===320?660:844});
  problems.push(...await sweep(common+' legal delivery',width));

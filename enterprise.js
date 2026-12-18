@@ -74,6 +74,15 @@ function playerLevel(){
  }
  return lo
 }
+// Pay on the XP transaction itself. Loading, migrating and drawing a save never grant tickets.
+function gainXP(amount){
+ const level=playerLevel();
+ state.co.xp+=amount;
+ if(state.co.xp<xpForLevel(level+1))return;
+ const earned=playerLevel()-level;
+ state.league.tickets+=earned;
+ Rewards.levelUp(earned)
+}
 function levelProgress(level){
  const start=xpForLevel(level),next=xpForLevel(level+1);
  return 100*(state.co.xp-start)/(next-start)
@@ -198,7 +207,7 @@ function tinSale(index){
  if(!state.co.products.length||!state.queue.length)return;
  const tin=state.co.products.shift(),person=state.queue.splice(index,1)[0];
  const amount=CustomerRep.doorPrice(person,tin.seed,tin.price);
- Records.sale(amount);add(amount);state.visits[person]++;state.sold+=4;state.co.rep+=2;state.co.xp+=12;visitor=0;
+ Records.sale(amount);add(amount);state.visits[person]++;state.sold+=4;state.co.rep+=2;gainXP(12);visitor=0;
  return {person,n:4,amount,mood:CustomerRep.doorResult(person,tin.seed)}
 }
 function request(i){
@@ -299,15 +308,15 @@ function businessAction(what,id,n){
  case 'craft':
  if(playerLevel()>=2&&state.stock[n]>=4){
  c.products.push({seed:n,price:tinQuote(n).price});
- state.stock[n]-=4;c.xp+=4;sound('cut')
+ state.stock[n]-=4;gainXP(4);sound('cut')
  }break;
  case 'tin':
- receipt=tinSale(visitor);if(receipt){cashPending+=receipt.amount;sound('money')}break;
+ showReceipt(tinSale(visitor));break;
  case 'order':{
  const req=request(n);
  if(state.stock[req.seed]<req.n||req.vip&&brand()<2)return;
- recordStrain(req.seed,req.n);state.stock[req.seed]-=req.n;state.sold+=req.n;c.orders++;c.rep+=4;c.xp+=24;Records.sale(req.price);add(req.price);
- cashPending+=req.price;sound('money');break
+ recordStrain(req.seed,req.n);state.stock[req.seed]-=req.n;state.sold+=req.n;c.orders++;c.rep+=4;gainXP(24);Records.sale(req.price);add(req.price);
+ menuSale(req.price,'order-'+n);break
  }
  case 'tech':{
  const [,,deps,cost]=labNodes[n];

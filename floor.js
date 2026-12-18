@@ -46,7 +46,7 @@ const Floor=(()=>{
  }
  return h+'</div>'+btn('Manage shop','go-fldesign',false,'wide')
  }
- let active=-1,follow=0,unseen=0,away=false,draft=-1;
+ let offerUid,active=-1,follow=0,unseen=0,away=false,draft=-1;
  const fresh=id=>({id,open:false,next:0,seq:0,stock:[],guests:[],kit:[],theme:0,runner:null,feature:null,
   visits:regulars.map(()=>0),sales:0,revenue:0,miss:0,lost:0,receipts:[],bundles:0,trip:null,
   samples:id===0?2:0,serial:0,stamps:{},journal:regulars.map(()=>[])});
@@ -168,27 +168,80 @@ const Floor=(()=>{
  return winner
  }
  function shopBasket(f,g,choice){
- const {p,i,money,why,bonus}=choice;
+ const {p,i,why,bonus}=choice;
  f.stock.splice(i,1);g.pack=p;g.extras=[];g.why=why;
- let subtotal=Math.round(money*(bonus?1.25:1));
+
  // Save one choice per shopper already browsing. Regulars on a bigger
  // trip can take a second item, or a third at an expanded display.
  const reserve=f.guests.filter(v=>v!==g&&['enter','browse'].includes(v.phase)).length;
- const limit=size(f)>=8&&g.uid%3===1?3:g.uid%2?2:1;
+ const usual=size(f)>=8&&g.uid%3===1?3:g.uid%2?2:1;
+ const limit=usual+Number(CustomerRep.loyal('s'+g.who));
  while(1+g.extras.length<limit&&f.stock.length>reserve){
  const next=pick(f,g);if(!next)break;
- f.stock.splice(next.i,1);g.extras.push(next.p);subtotal+=next.money
+ f.stock.splice(next.i,1);g.extras.push(next.p)
  }
  const gift=basket(g).every(p=>p.id<5000||p.id===9000)&&Workshop.addOn(f,g.who);
- if(gift){
- g.extras.push(gift);
- g.tip=Math.round(subtotal*gift.percent/100);
- g.why+=' • '+gift.percent+'% pairing';
- subtotal+=gift.goods+g.tip
+ if(gift){g.extras.push(gift);g.why+=' • '+gift.percent+'% pairing'}
+ Object.assign(g,quoteBasket(f,g,basket(g),bonus))
  }
- g.matched=CustomerRep.match(g.want,basket(g).map(p=>p.id),'s'+g.who);
- g.loyalTip=g.matched?Math.round(subtotal*CustomerRep.bonus('s'+g.who)/100):0;
- g.price=subtotal+g.loyalTip
+ function quoteBasket(f,g,items,featured){
+ const gift=items.find(p=>p.percent);
+ let subtotal=items.reduce((sum,p,i)=>sum+(p.percent?0:Math.round(price(f,p)*(i===0&&featured?1.25:1))),0);
+ const tip=gift?Math.round(subtotal*gift.percent/100):0;
+ subtotal+=tip+(gift?.goods||0);
+ const matched=CustomerRep.match(g.want,items.map(p=>p.id),'s'+g.who);
+ const loyalTip=matched?Math.round(subtotal*CustomerRep.bonus('s'+g.who)/100):0;
+ return {matched,tip,loyalTip,price:subtotal+loyalTip}
+ }
+ // Swaps use a single flower pouch from this branch. Never touch incoming or reserved inventory.
+ function choices(f,g,preview=false){
+ if(!g||g.phase!=='ready'||g.want==null)return [];
+ const items=basket(g),key='s'+g.who;
+ let slot=items.findIndex(p=>p.id===g.want);
+ if(slot<0)slot=items.findIndex(p=>p.id<1000);
+ if(slot<0)return [];
+ const stock=state.legal.branches[f.id-1].stock,byId=new Map();
+ for(const p of f.stock)if(p.id<1000&&!byId.has(p.id))byId.set(p.id,p);
+ for(const k in stock)if(stock[k].n&&!byId.has(+k))byId.set(+k,{id:+k,q:stock[k].q});
+ const offers=[];
+ for(const [id,p] of byId){
+ if(id===items[slot].id)continue;
+ const q=CustomerRep.suggestion(key,g.want,id);if(!q)continue;
+ if(preview)return [q];
+ const next=items.slice();next[slot]=p;
+ const quote=quoteBasket(f,g,next,g.who===2&&f.feature===next[0].id&&f.kit[4]);
+ offers.push({id,q,p,slot,old:items[slot],quote})
+ }
+ return offers.sort((a,b)=>b.q.chance-a.q.chance)
+ }
+ function waiting(f){return f.guests.find(g=>g.uid===offerUid&&g.phase==='ready')}
+ function offerPanel(){
+ const f=current(),g=waiting(f),offers=choices(f,g);
+ if(!offers.length)return '<p>No other pouches are available for this order.</p>'+btn('Back to store','close',false,'wide');
+ return spread(regulars[g.who][0],fmt(g.price)+' basket')+CustomerRep.meter('s'+g.who)+
+ '<p>Wants '+CustomerRep.label(g.want)+'. Replace one '+strains[offers[0].old.id].name+' pouch and scan the new basket. If they decline, they leave and you keep all the stock.</p>'+
+ offers.map(({id,q,quote})=>CustomerRep.offerRow(id,q,btn('Offer • '+fmt(quote.price)+' basket','floffer-'+id))).join('')+
+ btn('Keep original basket','close',false,'wide')
+ }
+ function suggest(f,id){
+ if(modal!=='flsuggest')return;
+ const g=waiting(f),choice=choices(f,g).find(v=>v.id===id);
+ if(!choice)return;
+ const {q,p,slot,old,quote}=choice,key='s'+g.who;
+ if(!CustomerRep.approve(q)){
+ g.mood=CustomerRep.resolve(key,q,false);leave(f,g,'Offer declined',state.seconds);
+ closePanel();Rewards.react(g.mood,g,id);return
+ }
+ const index=f.stock.indexOf(p);
+ if(index>=0)f.stock[index]=old;
+ else{
+ p.q=takeRetail(state.legal.branches[f.id-1].stock,id,1);p.no=++f.serial;
+ release(f,old)
+ }
+ if(slot===0)g.pack=p;else g.extras[slot-1]=p;
+ Object.assign(g,quote);
+ g.offerRep=q.win;g.why='Accepted '+strains[id].name;
+ closePanel();checkout(g.uid);Rewards.react(null,g,id)
  }
  function remember(f,g,line){
  const a=f.journal[g.who];a.unshift(line);a.length=Math.min(a.length,3)
@@ -214,16 +267,20 @@ const Floor=(()=>{
  const stamp=state.floorStamps[id]??={paid:0,people:0};
  stamp.paid++;stamp.people|=1<<who
  }
- state.sold+=ids.length;state.co.rep++;state.co.xp+=8;Records.sale(total,!!f.id);add(total);
+ state.sold+=ids.length;state.co.rep++;gainXP(8);Records.sale(total,!!f.id);add(total);
  if(ids.length>1&&++f.bundles>=10)unlock(finch+5);
  // Old in-flight orders have no stored request and settle without a surprise penalty.
- if(g.matched!==undefined)g.mood=CustomerRep.change('s'+who,g.matched);
+ if(g.offerRep!=null){
+ g.mood=CustomerRep.change('s'+who,true,g.offerRep);g.mood.offer=true
+ }else if(g.matched!==undefined)g.mood=CustomerRep.change('s'+who,g.matched);
  const sale={at,date:Records.today(),who,lane,total,id:p.id,ids,mood:g.mood,want:g.want,loyalTip:g.loyalTip,tip:g.tip||0,no:p.no,why:g.why};
  f.receipts.unshift(sale);f.receipts.length=Math.min(12,f.receipts.length);
  remember(f,g,names(ids)+' • '+fmt(total));
  if(who<4&&f.visits[who]>=2)unlock(finch+[1,2,4,3][who]);
  if(active===f.id&&!away){
- Feedback.pulse($('floorMoney'));sound('money');toast(regulars[who][0]+'  +'+fmt(total)+(g.mood?' • '+CustomerRep.result(g.mood):''))
+ if(!modal&&draft<0)Rewards.sale(total,Yard.tillPoint(lane));
+ if((g.mood?.offer||g.mood?.unlocked)&&!modal&&draft<0)Rewards.react(g.mood,g);
+ else if(g.mood)toast(regulars[who][0]+' • '+CustomerRep.result(g.mood))
  }
  g.sold=p.id;g.pack=null;g.extras=[];g.phase='leave';g.since=at
  }
@@ -236,7 +293,7 @@ const Floor=(()=>{
  for(const p of basket(g)){
  if(!p.percent&&count(f)<size(f))f.stock.push(p);else release(f,p)
  }
- if(g.want!=null&&g.matched!==true)g.mood=CustomerRep.change('s'+g.who,false);
+ if(!g.mood&&g.want!=null&&g.matched!==true)g.mood=CustomerRep.change('s'+g.who,false);
  g.pack=null;g.extras=[];
  g.reason=reason;g.phase='leave';g.since=at;
  f.miss++;remember(f,g,reason+(g.mood?' • '+CustomerRep.result(g.mood):''));
@@ -329,8 +386,9 @@ const Floor=(()=>{
  const id=state.legal.last+1,f=state.floorData[id];
  alerts.push({id,notice:'',msg:f?.open?'Open • '+f.stock.length+' on shelf':'Visit store'})
  }
- let html=alerts.slice(0,5).map(({id,notice,msg},i)=>'<button '+(i?'':'id="visitShop"')+' class="brush" data-shop="'+id+'" data-notice="'+notice+'">'+stores[id-1].name+'<small>'+msg+'</small></button>').join('');
- if(alerts.length>5)html+='<button class="overflow" data-shop="all">+'+(alerts.length-5)+'</button>';
+ const {id,notice,msg}=alerts[0];
+ let html='<button id="visitShop" data-shop="'+id+'" data-notice="'+notice+'">'+stores[id-1].name+'<small>'+msg+'</small></button>';
+ if(alerts.length>1)html+='<button class="overflow" data-shop="all" aria-label="View all dispensaries">+'+(alerts.length-1)+'</button>';
  if(el.innerHTML!==html)el.innerHTML=html
  }
  function hud(){
@@ -345,7 +403,8 @@ const Floor=(()=>{
  const held=f.guests.filter(g=>g.pack).length;
  const guest=f.guests.find(g=>g.uid===follow);
  if(!guest)follow=0;
- put('floorName',titleOf(f)+' ▾');put('floorMoney',state.cash>=(innerWidth<680?10000:10000000)?'$'+compactValue.format(state.cash):fmt(state.cash));
+ put('floorName',titleOf(f)+' ▾');const cash=Rewards.balance;
+ put('floorMoney',cash>=(innerWidth<680?10000:10000000)?'$'+compactValue.format(cash):fmt(cash));
  put('floorCount',(f.open?'OPEN':'CLOSED')+' • '+f.stock.length+' / '+size(f)+' on shelf'+(held?' • '+held+' at till':''));
  put('door',f.open?'Close shop':'Open shop');
  $('door').setAttribute('aria-pressed',String(f.open));
@@ -373,7 +432,9 @@ const Floor=(()=>{
  if(!f.sales&&held&&!wait&&f.guests.some(g=>g.phase==='line'))line='3 / 3 • Your customer is walking to the till';
  $('floorHint').dataset.help=help;
  $('floorHint').classList.toggle('needsTap',!!wait||!!help);
- if(wait)line='Serve '+regulars[wait.who][0]+' • '+basket(wait).length+' item'+(basket(wait).length===1?'':'s')+' • '+fmt(wait.price)+(wait.matched===undefined?'':wait.matched?' • Favourite ✓':' • Missed '+CustomerRep.label(wait.want));
+ if(wait)line=(CustomerRep.loyal('s'+wait.who)?'★ Serve ':'Serve ')+regulars[wait.who][0]+' • '+basket(wait).length+' item'+(basket(wait).length===1?'':'s')+' • '+fmt(wait.price)+(wait.matched===undefined?'':wait.matched?' • Favourite ✓':' • Missed '+CustomerRep.label(wait.want));
+ $('suggest').hidden=!wait||!choices(f,wait,true).length;
+ $('suggest').dataset.uid=wait?.uid??'';
  $('floorHint').hidden=!wait&&!$('scanItem').hidden;
  put('floorHint',line);
  put('floorIncome',(innerWidth<680?'$'+compactValue.format(f.revenue):fmt(f.revenue))+' sales ▾');
@@ -388,8 +449,8 @@ const Floor=(()=>{
  if(starter){
  h+='<div class="notice">Your first customers'+opening.map(r=>'<small>'+r.name+' wants '+strains[r.id].name+(r.stocked?' • ✓ On shelf':'')+'</small>').join('')+'<small>Match each request for +10 customer rep.</small></div>'
  }else{
- h+='<p>'+free+(free===1?' slot free':' slots free')+(f.trip?' • 1 refill coming':'')+'. Shoppers take up to '+(size(f)>=8?'3':'2')+' shelf items each. Keep accessories at the counter for extra tips.</p>';
- h+='<div class="notice">'+regulars[who][0]+' wants '+CustomerRep.label(want)+' • '+CustomerRep.score('s'+who)+'/100 customer rep<small>Match the request for +10 customer rep. Miss it and lose 5.</small></div>'+deliveryRow
+ h+='<p>'+free+(free===1?' slot free':' slots free')+(f.trip?' • 1 refill coming':'')+'. Shoppers take up to '+(size(f)>=8?'3':'2')+' shelf items each, plus one for loyal customers. Keep accessories at the counter for extra tips.</p>';
+ h+='<div class="notice">'+regulars[who][0]+' wants '+CustomerRep.label(want)+' • '+CustomerRep.score('s'+who)+'/100 customer rep<small>Match the request for +10 customer rep. Miss it and lose 5. Offers show their own odds and rep changes.</small></div>'+deliveryRow
  }
  if(!free)h+='<div class="notice">Shelves full. Return an item to the back room or build another shelf.</div>';
  const byType=new Map();
@@ -442,7 +503,7 @@ const Floor=(()=>{
  const id=finch+i,stamp=state.floorStamps[id],signed=stamp?.paid>=5&&(stamp.people&(stamp.people-1));
  h+=row(seedTitle(id),state.owned[id]?(signed?'★ Signature earned':(stamp?.paid||0)+' sold. Sell 5 to at least 2 different buyers for a stamp.'):clue,btn(state.owned[id]?'Buy seeds':'Locked','flseed-'+id,!state.owned[id]))
  });
- h+=title('Regulars')+'<p>Matching a request earns 10 rep. Miss it and lose 5. Every 10 above 50 adds 2% to matching baskets across all branches.</p>';
+ h+=title('Regulars')+'<p>Matching a request earns 10 rep. Miss it and lose 5. Offers show their own odds and rep changes. Every 10 above 50 adds 2% to matching baskets across all branches. At 100, loyal shoppers unlock an extra shelf item and 5% more on matches.</p>';
  regulars.forEach(([name,job],i)=>h+=row(name+' • '+job,CustomerRep.meter('s'+i)+'Next request • '+CustomerRep.label(CustomerRep.shop(i))+'<br>'+(f.journal[i].join('<br>')||'No visits yet'),f.visits[i]+' orders'));
  return h
  }
@@ -456,11 +517,12 @@ const Floor=(()=>{
  });
  return h+btn('Buy stores & send stock','go-legal',false,'wide')
  }
- const panels={branches:['Switch stores',branches],flexpand:['Expand shop',()=>expand(current())],flstock:['Inventory',()=>inventory(current())],fldesign:['Manage shop',()=>design(current())],flbook:['Store sales',()=>ledger(current())]};
+ const panels={flsuggest:['Offer a strain',offerPanel],branches:['Switch stores',branches],flexpand:['Expand shop',()=>expand(current())],flstock:['Inventory',()=>inventory(current())],fldesign:['Manage shop',()=>design(current())],flbook:['Store sales',()=>ledger(current())]};
  function command(what,n){
  if(what==='flvisit'){show(n);return}
  const f=current();if(!f)return;
  switch(what){
+ case 'floffer':suggest(f,n);break;
  case 'fltill':{
  const upgrade=tills[n];if(!upgrade||n!==(f.tillLevel||0)+1||!purchase(upgrade.cost))return;
  f.tillLevel=n;f.next=Math.min(f.next,state.seconds+upgrade.gap);
@@ -509,6 +571,7 @@ const Floor=(()=>{
  show(+id);
  if(el.dataset.notice==='empty'&&active===+id)openPanel('flstock')
  };
+ $('suggest').onclick=()=>{offerUid=Number($('suggest').dataset.uid);if(waiting(current()))openPanel('flsuggest')};
  $('scanItem').onclick=e=>scan(current(),Number(e.currentTarget.dataset.uid));
  $('floorBack').onclick=hide;
  $('fitCancel').onclick=()=>{const section=draft>=15;draft=-1;hud();openPanel(section?'flexpand':'fldesign')};

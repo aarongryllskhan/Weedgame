@@ -43,7 +43,7 @@ function portrait(i,sad=false){
  <path fill="${coat}" d="M6 211L18 169 67 144 131 145 182 166 198 210Z"/>
  <path fill="${skin}" d="M75 121H124L133 158 105 193 66 159Z"/>
  <path fill="#342537" d="M32 160L67 140 101 192 135 142 164 161 140 167 148 179 117 201H82L52 178 62 169Z"/>
- <g fill="${hair}">${hairdo}</g>
+ <g class="portraitHead"><g fill="${hair}">${hairdo}</g>
  <g fill="${skin}"><ellipse cx="48" cy="104" rx="14" ry="18"/><ellipse cx="152" cy="104" rx="14" ry="18"/>
  <path d="M44 72Q49 37 102 39Q150 43 155 78L143 131 114 156 90 157 58 134Z"/></g>
  <path fill="#673038" opacity=".31" stroke="none" d="M47 73L138 52 64 85 75 125 105 155 92 154 60 132Z"/>
@@ -54,5 +54,5 @@ function portrait(i,sad=false){
  ${sad?'<path fill="none" stroke-width="6" d="M80 134Q98 112 123 131"/><path fill="#83ddff" stroke-width="3" d="M134 104q-16 21 0 20 13 0 0-20Z"/>':'<path fill="#ffedba" class="mouth" d="M81 125L124 120Q112 144 81 125Z"/>'}
  <g fill="${coat}">${hat}</g>
  <path d="M52 113q-12 18 5 20" stroke="#ffc32f" fill="none"/>
- </g></svg>`
+ </g></g></svg>`
 }

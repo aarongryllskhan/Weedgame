@@ -127,7 +127,7 @@ const assert=require('node:assert/strict');
  await reward('speed')
  });
  assert.equal(await p.evaluate(()=>boosted('speed')),true);
- await click('#league');await cmd('tab-2');await cmd('use-double');await click('#close');
+ await click('#menuButton');await click('#league');await cmd('tab-2');await cmd('use-double');await click('#close');
  assert.equal(await p.evaluate(()=>boosted('double')),true);
  await p.evaluate(()=>{state.lots[0][0].progress=.33;state.crew=false});
  await p.evaluate(()=>{selected=0;openPanel('plant')});await cmd('feed-one');await click('#close');

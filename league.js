@@ -75,7 +75,7 @@ function boostOptions(){
  let html=spread('Power-ups',state.league.tickets+' tickets');
  html+=row('Plant All • 1 Golden Nug',nugBalance()+' • Fill this room once with one variety.',btn('Grow','work'));
  const left=tasksToTicket();
- html+='<p>Next ticket in '+left+' hands-on '+(left===1?'task':'tasks')+'. Water, trim or finish packing by hand. Contracts also pay tickets. Boost timers run while you’re away.</p>';
+ html+='<p>Next ticket in '+left+' hands-on '+(left===1?'task':'tasks')+'. Water, trim or finish packing by hand. Every player level earns 1 ticket. Contracts also pay tickets. Boost timers run while you’re away.</p>';
  for(const [k,name,description] of [['speed','Time warp','2× growth for 10 minutes'],['double','Bumper crop','2× yield on harvests for 5 minutes']]){
  const on=boosted(k);
  html+=row(name,description,on?'<b class="green">'+clockLabel(remaining(k))+'</b>':btn('Use 1 ticket','use-'+k,!state.league.tickets||adBusy)+(hasAd()?btn('Watch video','ad-'+k,adBusy):''))
